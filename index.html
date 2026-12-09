@@ -202,7 +202,7 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <label>สถานะข้อมูล<select id="contractFilter">
 <option value="all">สัญญาทั้งหมด</option><option value="guardian">มีข้อมูลผู้ปกครองและยังไม่ยืนยัน</option>
 <option value="ready">พร้อมยืนยัน</option><option value="pending">ยังไม่ยืนยันทั้งหมด</option>
-<option value="confirmed">ยืนยันแล้ว</option></select></label>
+<option value="confirmed">ยืนยันข้อมูลแล้ว</option><option value="signed">อัปโหลดสัญญาแล้ว</option></select></label>
 </div>
 <div class="actions"><label class="check"><input id="selectAllContracts" type="checkbox">เลือกทั้งหมดที่พร้อมยืนยันตามผลกรอง</label>
 <button id="confirmSelectedContracts" type="button" disabled>ยืนยันรายการที่เลือก</button></div>
@@ -338,6 +338,13 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <div id="entries"></div>
 <form id="finalize"><label class="check"><input name="final" type="checkbox"><span id="finalizeLabel">ยืนยันยอดกิจกรรมครบทั้งปี</span></label><button>บันทึกผลกิจกรรม</button></form>
 </section></div></dialog>
+<dialog id="contractScanDialog">
+<h2>ยืนยันสัญญาและอัปโหลดสัญญา</h2><p id="contractScanTarget"></p>
+<p id="contractScanError" role="alert"></p>
+<form id="contractScanForm">
+<label>ไฟล์สัญญาที่ลงนามแล้ว (PDF ไม่เกิน 5 MB)<input name="scan" type="file" accept=".pdf,application/pdf" required></label>
+<button>ยืนยันและอัปโหลด</button><button type="button" id="cancelContractScan" class="secondary">ยกเลิก</button>
+</form></dialog>
 <dialog id="contractPrintDialog"><div class="actions"><button id="printContractNow" type="button">พิมพ์ / บันทึก PDF</button>
 <button id="closeContractPrint" type="button" class="secondary">ปิด</button></div>
 <article id="contractPrintBody"></article></dialog>
@@ -1123,7 +1130,7 @@ function filteredContracts(){
     (!type||row.kind===type)&&
     (!level||String(row.year_level)===level)&&(!faculty||row.faculty===faculty)&&(!major||row.major===major)&&
     (!term||[row.student_code,row.full_name,row.guardian_name].some(value=>String(value??'').toLowerCase().includes(term)))&&
-    (mode==='all'||(mode==='confirmed'&&row.confirmed_at)||(mode==='pending'&&!row.confirmed_at)||
+    (mode==='all'||(mode==='signed'&&row.signed_at)||(mode==='confirmed'&&row.confirmed_at)||(mode==='pending'&&!row.confirmed_at)||
       (mode==='guardian'&&row.has_guardian&&!row.confirmed_at)||(mode==='ready'&&row.ready&&!row.confirmed_at)));
 }
 function renderContractQueue(){
@@ -1143,16 +1150,26 @@ function renderContractQueue(){
     check.setAttribute('aria-label','เลือก '+row.full_name);
     check.onchange=()=>{if(check.checked) contractSelection.add(row.student_id);else contractSelection.delete(row.student_id);renderContractQueue();};
     pick.append(check);
-    const button=node('button',row.confirmed_at?'พิมพ์สัญญา':'ยืนยันรายบุคคล','secondary');
-    button.disabled=!row.confirmed_at&&!row.ready;
-    button.onclick=()=>run(()=>row.confirmed_at?openContractPrint(row.student_id,rosterYear()):confirmContracts([row.student_id]),button);
-    actions.append(button);
+    const actionGroup=node('div',null,'actions');
+    actionGroup.style.margin='0';
+    function action(label,callback,disabled=false){
+      const button=node('button',label,'secondary');
+      button.type='button';button.disabled=disabled;
+      button.onclick=()=>run(callback,button);
+      actionGroup.append(button);
+    }
+    if(row.confirmed_at) action('ลบการยืนยัน',()=>undoContractConfirmation(row));
+    else action('ยืนยันข้อมูล',()=>confirmContracts([row.student_id]),!row.ready);
+    action('พิมพ์สัญญา',()=>openContractPrint(row.student_id,rosterYear()),!row.confirmed_at);
+    if(row.signed_at) action('ดาวน์โหลดสัญญาสแกน',()=>downloadContractScan(row));
+    else action('ยืนยันสัญญาและอัปโหลดสัญญา',()=>openContractScan(row),!row.confirmed_at);
+    actions.append(actionGroup);
     const student=node('td',row.student_code+' · '+row.full_name);
     const course=[row.year_level?'ชั้นปี '+row.year_level:null,row.faculty,row.major].filter(Boolean);
     if(course.length) student.append(node('div',course.join(' · '),'muted'));
     tr.append(pick,student,node('td',kinds[row.kind]||row.kind),
-      node('td',row.guardian_name||'ยังไม่มีข้อมูล'),node('td',row.confirmed_at?
-        'ยืนยันแล้ว · '+thaiDateTime(row.confirmed_at):row.ready?'พร้อมยืนยัน':'ข้อมูลยังไม่ครบหรือไม่พร้อมยืนยัน'),actions);
+      node('td',row.guardian_name||'ยังไม่มีข้อมูล'),node('td',row.signed_at?'อัปโหลดสัญญาแล้ว · '+thaiDateTime(row.signed_at):row.confirmed_at?
+        'ยืนยันข้อมูลแล้ว · '+thaiDateTime(row.confirmed_at):row.ready?'พร้อมยืนยัน':'ข้อมูลยังไม่ครบหรือไม่พร้อมยืนยัน'),actions);
     return labelTableRow(tr,'contractQueueRows');
   }));
 }
@@ -1172,6 +1189,65 @@ async function loadContractQueue(year){
     options($(id),Object.fromEntries(values.map(value=>[value,key==='year_level'?'ชั้นปี '+value:value])),placeholder);
   }
   renderContractQueue();
+}
+function contractRevision(row){
+  return {student_id:row.student_id,confirmed_at:row.confirmed_at};
+}
+async function undoContractConfirmation(row){
+  const year=rosterYear();
+  const signedNote=row.signed_at?' ไฟล์ที่ลงนามแล้วจะถูกเก็บเป็นประวัติของการยืนยันครั้งเดิม':'';
+  if(!confirm('ลบการยืนยันและเปิดให้นักศึกษาแก้ข้อมูลเดิม?'+signedNote)) return;
+  await api('contract_unconfirm',contractRevision(row),year);
+  $('notice').textContent='ลบการยืนยันแล้ว นักศึกษาแก้ไขข้อมูลเดิมได้';
+  if(role==='staff'&&schoolYear===year) await loadContractQueue(year);
+}
+let contractScanTarget=null;
+function openContractScan(row){
+  const year=rosterYear();
+  contractScanTarget={year,revision:contractRevision(row)};
+  $('contractScanTarget').textContent=row.student_code+' · '+row.full_name+' · ปี '+year;
+  $('contractScanError').textContent='';
+  $('contractScanForm').reset();
+  $('contractScanDialog').showModal();
+}
+$('cancelContractScan').onclick=()=>$('contractScanDialog').close();
+$('contractScanDialog').onclose=()=>{
+  contractScanTarget=null;
+  $('contractScanForm').reset();
+};
+$('contractScanForm').onsubmit=async event=>{
+  event.preventDefault();
+  const target=contractScanTarget,button=event.submitter,form=event.currentTarget;
+  if(!target) return;
+  button.disabled=true;
+  $('contractScanError').textContent='';
+  try{
+    const file=form.elements.scan.files[0];
+    if(!file||file.size>5242880||await file.slice(0,5).text()!=='%PDF-')
+      throw Error('กรุณาเลือกไฟล์ PDF ขนาดไม่เกิน 5 MB');
+    const encoded=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+      reader.onerror=()=>reject(Error('อ่านไฟล์ PDF ไม่สำเร็จ'));
+      reader.readAsDataURL(file);
+    });
+    if(contractScanTarget!==target) return;
+    await api('contract_sign_upload',{...target.revision,pdf:encoded},target.year);
+    if(contractScanTarget===target) $('contractScanDialog').close();
+    $('notice').textContent='ยืนยันสัญญาและอัปโหลดไฟล์แล้ว';
+    if(role==='staff'&&schoolYear===target.year) await run(()=>loadContractQueue(target.year));
+  }catch(error){
+    if(contractScanTarget===target) $('contractScanError').textContent=error.message;
+  }finally{button.disabled=false;}
+};
+async function downloadContractScan(row){
+  const year=rosterYear();
+  const data=await api('contract_scan_download',contractRevision(row),year);
+  const bytes=Uint8Array.from(atob(data.pdf),character=>character.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  const link=node('a');
+  link.href=url;link.download='ARU-contract-'+row.student_code+'-'+year+'.pdf';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function confirmContracts(ids){
   const year=rosterYear();
@@ -1373,7 +1449,7 @@ async function sessionView(session) {
   }
   $('login').hidden=Boolean(session);$('logout').hidden=!session;
   $('accountName').hidden=true;showPhoto('accountPhoto',null);
-  if(!session){queueRequest++;contractQueue=[];contractQueueYear=null;contractSelection.clear();$('contractQueueRows').replaceChildren();$('contractPrintBody').replaceChildren();$('contractPrintDialog').close();clearContract();$('historyYears').replaceChildren();$('historySummary').textContent='';records=[];visible=[];$('notice').textContent='';return;}
+  if(!session){queueRequest++;contractQueue=[];contractQueueYear=null;contractSelection.clear();$('contractQueueRows').replaceChildren();$('contractPrintBody').replaceChildren();$('contractPrintDialog').close();$('contractScanDialog').close();contractScanTarget=null;clearContract();$('historyYears').replaceChildren();$('historySummary').textContent='';records=[];visible=[];$('notice').textContent='';return;}
   if(recovering){
     accountEmail=session.user.email||'';
     $('passwordSetup').hidden=false;return;

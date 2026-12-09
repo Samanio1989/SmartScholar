@@ -100,12 +100,7 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <label>อีเมล<input required type="email" autocomplete="username" name="email"></label>
 <label>รหัสผ่าน<input required name="password" type="password" autocomplete="current-password"></label>
 <button>เข้าสู่ระบบ</button></form>
-<details><summary>เข้าใช้งานครั้งแรกสำหรับนักศึกษาทุน</summary>
-<form id="firstLogin"><label>อีเมลมหาวิทยาลัย<input required type="email" name="email" placeholder="รหัสนักศึกษา@aru.ac.th"></label>
-<label>รหัสเริ่มต้น (รหัสนักศึกษา)<input required type="password" name="code" inputmode="numeric" autocomplete="off"></label>
-<button>ส่งรหัสยืนยัน</button></form>
-<form id="verifyStudent" hidden><label>รหัสยืนยันจากอีเมล<input required name="token" inputmode="numeric" autocomplete="one-time-code"></label>
-<button>ยืนยันอีเมล</button></form></details></section>
+<p>นักศึกษาทุนเข้าใช้ครั้งแรกด้วยอีเมลรหัสนักศึกษา@aru.ac.th และใช้รหัสนักศึกษาเป็นรหัสผ่านเริ่มต้น</p></section>
 <section id="passwordSetup" hidden><h2>ตั้งรหัสผ่านใหม่</h2>
 <form id="newPassword"><label>รหัสผ่านใหม่ (อย่างน้อย 12 ตัวอักษร)<input required type="password" name="password" minlength="12" autocomplete="new-password"></label>
 <label>ยืนยันรหัสผ่านใหม่<input required type="password" name="confirmation" minlength="12" autocomplete="new-password"></label>
@@ -202,8 +197,15 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <button type="button" data-panel="contractPanel" aria-controls="contractPanel" aria-current="true">ข้อมูลทำสัญญาทุน</button>
 <button type="button" data-panel="guardianPanel" aria-controls="guardianPanel">กรอกข้อมูลผู้ปกครอง</button>
 <button type="button" data-panel="historyPanel" aria-controls="historyPanel">ข้อมูลการรับทุนการศึกษา</button>
+<button type="button" data-panel="studentPasswordPanel" aria-controls="studentPasswordPanel">เปลี่ยนรหัสผ่าน</button>
 </nav></aside>
-<div class="staff-content"><section id="guardianPanel" hidden>
+<div class="staff-content"><section id="studentPasswordPanel" hidden><h2>เปลี่ยนรหัสผ่าน</h2>
+<form id="changeStudentPassword">
+<label>รหัสผ่านปัจจุบัน<input required type="password" name="current" autocomplete="current-password"></label>
+<label>รหัสผ่านใหม่ (อย่างน้อย 12 ตัวอักษร)<input required type="password" name="password" minlength="12" autocomplete="new-password"></label>
+<label>ยืนยันรหัสผ่านใหม่<input required type="password" name="confirmation" minlength="12" autocomplete="new-password"></label>
+<button>เปลี่ยนรหัสผ่าน</button></form></section>
+<section id="guardianPanel" hidden>
 <h2>กรอกข้อมูลผู้ปกครอง</h2><p id="guardianLock" role="status" hidden></p>
 <form id="guardian" hidden>
 <label>ชื่อ–สกุลผู้ปกครองผู้ลงนาม<input name="name" maxlength="160" required></label>
@@ -1144,7 +1146,7 @@ async function openContractPrint(id,year){
 $('closeContractPrint').onclick=()=>$('contractPrintDialog').close();
 $('printContractNow').onclick=()=>window.print();
 
-let firstLoginEmail='', passwordSetupEmail='', authHistory=null;
+let studentEmail='', authHistory=null;
 const authDateFormat=new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'});
 function renderAuthHistory(){
   const query=$('authSearch').value.trim().toLowerCase();
@@ -1164,21 +1166,28 @@ $('staffNav').querySelector('[data-panel="authHistoryPanel"]').addEventListener(
 
 async function sessionView(session) {
   $('workspace').hidden=true;$('staff').hidden=true;$('student').hidden=true;
-  $('passwordSetup').hidden=true;passwordSetupEmail='';
+  $('passwordSetup').hidden=true;studentEmail='';
   if(!session){
-    firstLoginEmail='';authHistory=null;$('authSearch').value='';renderAuthHistory();
-    $('verifyStudent').hidden=true;$('verifyStudent').reset();$('newPassword').reset();
+    authHistory=null;$('authSearch').value='';renderAuthHistory();
+    $('newPassword').reset();$('changeStudentPassword').reset();
   }
   $('login').hidden=Boolean(session);$('logout').hidden=!session;
   $('accountName').hidden=true;showPhoto('accountPhoto',null);
   if(!session){queueRequest++;contractQueue=[];contractQueueYear=null;contractSelection.clear();$('contractQueueRows').replaceChildren();$('contractPrintBody').replaceChildren();$('contractPrintDialog').close();clearContract();$('historyYears').replaceChildren();$('historySummary').textContent='';records=[];visible=[];$('notice').textContent='';return;}
   const profile=await api('profile');
+  if(profile.password_session_expired){
+    const {error}=await db.auth.signOut({scope:'local'});
+    if(error) throw error;
+    await sessionView(null);
+    $('notice').textContent='กรุณาเข้าสู่ระบบด้วยรหัสผ่านปัจจุบัน';return;
+  }
   role=profile.role;
+  if(role==='student') studentEmail=profile.email;
   $('signedInName').textContent=profile.full_name||'—';
   $('signedInRole').textContent=role==='staff'?'ผู้ดูแลระบบ · Admin':'นักศึกษา · Student';
   $('accountName').hidden=false;showPhoto('accountPhoto',profile.photo);
   if(profile.password_setup_required){
-    passwordSetupEmail=profile.email;$('passwordSetup').hidden=false;return;
+    $('passwordSetup').hidden=false;return;
   }
   $(role==='staff'?'staffSidebar':'studentSidebar').prepend($('yearPanel'));
   if(role==='staff') showStaffPanel('reportPanel');
@@ -1192,40 +1201,24 @@ async function sessionView(session) {
   await refresh();
   $('workspace').hidden=false;$('staff').hidden=role!=='staff';$('student').hidden=role!=='student';
 }
-bind('firstLogin',async(data,form)=>{
-  const email=data.email.trim().toLowerCase();
-  const match=/^([0-9]+)@aru[.]ac[.]th$/.exec(email);
-  if(!match||data.code!==match[1]) throw Error('กรุณาใช้อีเมลรหัสนักศึกษา@aru.ac.th และกรอกรหัสนักศึกษาของตนเอง');
-  firstLoginEmail='';$('verifyStudent').hidden=true;
-  const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
-  if(error) throw Error('ส่งรหัสยืนยันไม่ได้ กรุณาตรวจสอบอีเมลหรือติดต่อกองพัฒนานักศึกษา');
-  form.reset();firstLoginEmail=email;
-  $('verifyStudent').hidden=false;
-  $('notice').textContent='กรอกรหัสยืนยันที่ส่งไปยังอีเมลมหาวิทยาลัย';
-});
-bind('verifyStudent',async(data,form)=>{
-  const {data:auth,error}=await db.auth.verifyOtp({email:firstLoginEmail,token:data.token.trim(),type:'email'});
-  if(error) throw Error('รหัสยืนยันไม่ถูกต้องหรือหมดอายุ');
-  try{
-    const profile=await api('profile');
-    if(!profile.password_setup_required) throw Error('บัญชีนี้ตั้งรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านปัจจุบัน');
-  }catch(err){
-    await db.auth.signOut({scope:'local'});await sessionView(null);throw err;
-  }
-  firstLoginEmail='';form.reset();form.hidden=true;
-  $('notice').textContent='';await sessionView(auth.session);
-});
-bind('newPassword',async(data,form)=>{
+async function saveStudentPassword(data,form){
   if(data.password!==data.confirmation) throw Error('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
-  const code=passwordSetupEmail.split('@')[0];
+  const code=studentEmail.split('@')[0];
   if(data.password.includes(code)) throw Error('กรุณาตั้งรหัสผ่านที่ไม่มีรหัสนักศึกษา');
+  if(data.current){
+    if(data.password===data.current) throw Error('กรุณาใช้รหัสผ่านใหม่ที่ต่างจากรหัสผ่านปัจจุบัน');
+    const {error}=await db.auth.signInWithPassword({email:studentEmail,password:data.current});
+    if(error) throw Error('รหัสผ่านปัจจุบันไม่ถูกต้อง หรือไม่สามารถยืนยันได้');
+  }
   const {error}=await db.auth.updateUser({password:data.password});
   if(error) throw error;
   form.reset();
-  const {error:logoutError}=await db.auth.signOut({scope:'local'});
+  const {error:logoutError}=await db.auth.signOut();
   if(logoutError) throw logoutError;
-  await sessionView(null);$('notice').textContent='ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่';
-});
+  await sessionView(null);$('notice').textContent='เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่';
+}
+bind('newPassword',saveStudentPassword);
+bind('changeStudentPassword',saveStudentPassword);
 bind('loginForm',async(data,form)=>{
   const {data:auth,error}=await db.auth.signInWithPassword(data);
   if(error) throw Error('เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบอีเมลและรหัสผ่าน');

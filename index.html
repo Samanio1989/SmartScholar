@@ -37,7 +37,7 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
   .staff-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:stretch}
 #stats>div{min-width:0}
 #filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
 #filters label,#filters input,#filters select{width:100%;min-width:0}
@@ -250,8 +250,14 @@ const studyStates={active:'กำลังศึกษา',dismissed:'คัด�
 const outcomes={pass:'ผ่าน',fail:'ไม่ผ่าน',pending:'รอสรุป'};
 const gradeOutcomes={...outcomes,pending:'รอผลการเรียน'};
 const nextStates={...states,active:'รับทุนการศึกษาปีการศึกษาถัดไป',completed:'ครบปีการศึกษา'};
+const adminFundStates={...states,pending:'รอพิจารณา'};
+function adminFundStatus(row){
+  if(!row.kind||row.status==='revoked') return row.status;
+  if(row.gpa_result==='fail'||row.hours_result==='fail') return 'suspended';
+  return row.gpa_result==='pass'&&row.hours_result==='pass'?'active':'pending';
+}
 function displayNextStatus(row){
-  return row.kind&&row.status==='active'&&Number(row.award_level??row.year_level)===4?'completed':row.next_status;
+  return row.kind&&(role==='staff'?adminFundStatus(row):row.status)==='active'&&Number(row.award_level??row.year_level)===4?'completed':row.next_status;
 }
 function nextStatusLabel(row,year){
   const status=displayNextStatus(row);
@@ -294,12 +300,15 @@ function bind(id,action) {
   });
 }
 function describe(row,includeGuardian=true) {
-  const reasons=[row.suspended_gpa?'เกรดเฉลี่ยต่ำกว่าเกณฑ์':'',row.suspended_hours?'ชั่วโมงกิจกรรมต่ำกว่าเกณฑ์':''].filter(Boolean).join(' และ ');
+  const fundStatus=role==='staff'?adminFundStatus(row):row.status;
+  const reasons=role==='staff'
+    ? [row.gpa_result==='fail'?'ผลการเรียนไม่ผ่าน':'',row.hours_result==='fail'?'กิจกรรมไม่ผ่าน':''].filter(Boolean).join(' และ ')
+    : [row.suspended_gpa?'เกรดเฉลี่ยต่ำกว่าเกณฑ์':'',row.suspended_hours?'ชั่วโมงกิจกรรมต่ำกว่าเกณฑ์':''].filter(Boolean).join(' และ ');
   return [
     row.student_code+' · '+row.full_name,
     'ชั้นปี '+(row.year_level??'—')+' · '+row.major+' · '+row.faculty,
-    (kinds[row.kind]||'ยังไม่ได้กำหนดทุน')+' · '+states[row.status],
-    row.status==='suspended'?'ผลการประเมินปี '+(schoolYear-1)+' · '+reasons:'',
+    (kinds[row.kind]||'ยังไม่ได้กำหนดทุน')+' · '+(role==='staff'?adminFundStates:states)[fundStatus],
+    fundStatus==='suspended'&&reasons?'ผลการประเมินปี '+(role==='staff'?schoolYear:schoolYear-1)+' · '+reasons:'',
     'สถานะการศึกษา '+studyStates[row.study_status]+(row.study_reason?' · '+row.study_reason:''),
     displayNextStatus(row)==='completed'?nextStatusLabel(row,schoolYear):
       row.next_status?'ผลประเมินปี '+(schoolYear+1)+' · '+nextStatusLabel(row,schoolYear):'',
@@ -310,7 +319,7 @@ function describe(row,includeGuardian=true) {
 }
 const filterSpec={
   kind:['ประเภททุน',kinds],year_level:['ชั้นปี'],major:['สาขาวิชา'],faculty:['คณะ'],
-  gpa_result:['ผลการเรียน',gradeOutcomes],hours_result:['ผลการทำกิจกรรม',outcomes],status:['สถานะทุน',states],study_status:['สถานะการศึกษา',studyStates],next_status:['ทุนปีถัดไป',nextStates]
+  gpa_result:['ผลการเรียน',gradeOutcomes],hours_result:['ผลการทำกิจกรรม',outcomes],status:['สถานะทุน',adminFundStates],study_status:['สถานะการศึกษา',studyStates],next_status:['ทุนปีถัดไป',nextStates]
 };
 const search=node('input');search.placeholder='ค้นหาชื่อหรือรหัสนักศึกษา';search.setAttribute('aria-label',search.placeholder);
 $('filters').append(search);
@@ -341,7 +350,7 @@ function labelTableRow(row, bodyId){
 function renderTable() {
   const term=search.value.trim().toLowerCase();
   visible=records.filter(row=>(row.student_code+' '+row.full_name).toLowerCase().includes(term)&&
-    Object.keys(filterSpec).every(key=>!$('filter_'+key).value||$('filter_'+key).value===(key==='next_status'?displayNextStatus(row):row[key])));
+    Object.keys(filterSpec).every(key=>!$('filter_'+key).value||$('filter_'+key).value===(key==='next_status'?displayNextStatus(row):key==='status'?adminFundStatus(row):row[key])));
   const pages=Math.max(1,Math.ceil(visible.length/perPage));
   page=Math.min(page,pages-1);
   $('count').textContent='พบ '+visible.length+' รายการ';
@@ -350,7 +359,8 @@ function renderTable() {
   $('rows').replaceChildren(...visible.slice(page*perPage,(page+1)*perPage).map(row=>{
     const tr=node('tr'),person=node('td',row.student_code),faculty=node('td',row.faculty);
     person.append(node('small',row.full_name));faculty.append(node('small','ชั้นปี '+(row.year_level??'—')+' · '+row.major));
-    const status=node('td');status.append(node('span',states[row.status],'badge '+row.status));
+    const fundStatus=adminFundStatus(row);
+    const status=node('td');status.append(node('span',adminFundStates[fundStatus],'badge result-badge '+fundStatus));
     const action=node('td'),button=node('button','เปิดข้อมูล','secondary');
     button.onclick=()=>run(()=>openDetail(row.id),button);action.append(button);
     tr.append(person,faculty,node('td',kinds[row.kind]||'—'),
@@ -407,9 +417,10 @@ async function refresh() {
     }
     $('stats').replaceChildren(...[
       ['นักศึกษาทั้งหมด',records.length],
-      ['นักศึกษาที่รับทุนทั้งหมด',records.filter(row=>row.status==='active').length],
-      ['นักศึกษาที่ถูกระงับทุน',records.filter(row=>row.status==='suspended').length],
-      ['นักศึกษาที่ถูกเพิกถอนทุน',records.filter(row=>row.status==='revoked').length]
+      ['นักศึกษาที่รับทุนทั้งหมด',records.filter(row=>adminFundStatus(row)==='active').length],
+      ['นักศึกษาที่รอพิจารณา',records.filter(row=>adminFundStatus(row)==='pending').length],
+      ['นักศึกษาที่ถูกระงับทุน',records.filter(row=>adminFundStatus(row)==='suspended').length],
+      ['นักศึกษาที่ถูกเพิกถอนทุน',records.filter(row=>adminFundStatus(row)==='revoked').length]
     ].map(([label,total])=>{const card=node('div',label);card.append(node('strong',total));return card;}));
     renderTable();renderRoster();
   } else {
@@ -654,7 +665,7 @@ $('export').onclick=()=>{
   const quote=value=>{const cell=String(value??'');return '"'+(/^[\s]*[=+\-@\t\r\n]/u.test(cell)?"'":'')+cell.replaceAll('"','""')+'"';};
   const values=[['ปีการศึกษา','รหัสนักศึกษา','ชื่อ–สกุล','ชั้นปี','สาขาวิชา','คณะ','ทุน','GPA 1','GPA 2','GPAX ประจำปี','ผลการเรียน','ชั่วโมงกิจกรรม','เกณฑ์ชั่วโมง','ผลกิจกรรม','ชั่วโมงสะสม','จำนวนกิจกรรม','สถานะทุน','สถานะการศึกษา','เหตุผล','สถานะทุนปีถัดไป','ผู้ปกครอง','ความเกี่ยวข้อง'],
     ...visible.filter(row=>row.kind).map(r=>[schoolYear,r.student_code,r.full_name,r.year_level,r.major,r.faculty,kinds[r.kind],
-      r.gpa1,r.gpa2,r.annual_gpa,gradeOutcomes[r.gpa_result],r.total_hours,r.required_hours,outcomes[r.hours_result],r.cumulative_hours,r.activity_count,states[r.status],studyStates[r.study_status],r.study_reason,nextStatusLabel(r,schoolYear),r.guardian_name,r.kinship||kin[r.relationship]])];
+      r.gpa1,r.gpa2,r.annual_gpa,gradeOutcomes[r.gpa_result],r.total_hours,r.required_hours,outcomes[r.hours_result],r.cumulative_hours,r.activity_count,adminFundStates[adminFundStatus(r)],studyStates[r.study_status],r.study_reason,nextStatusLabel(r,schoolYear),r.guardian_name,r.kinship||kin[r.relationship]])];
   const url=URL.createObjectURL(new Blob(['\uFEFF'+values.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const link=node('a');link.href=url;link.download='ARU-scholarships-'+schoolYear+'.csv';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);

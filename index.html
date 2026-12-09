@@ -98,6 +98,7 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <button type="button" data-panel="contractExportPanel" aria-controls="contractExportPanel">ส่งออกข้อมูลทำสัญญาทุน</button>
 <button type="button" data-panel="reportPanel" aria-controls="reportPanel" aria-current="true">รายชื่อนักศึกษาและรายงาน</button>
 <button type="button" data-panel="rosterPanel" aria-controls="rosterPanel">กำหนดรายชื่อผู้รับทุน</button>
+<button type="button" data-panel="typesPanel" aria-controls="typesPanel">จัดการประเภททุน</button>
 <button type="button" data-panel="rulesPanel" aria-controls="rulesPanel">เกณฑ์กิจกรรมและข้อยกเว้นรายปี</button>
 <button type="button" data-panel="importPanel" aria-controls="importPanel">นำเข้ากิจกรรมเป็นกลุ่ม</button>
 </nav></aside>
@@ -112,17 +113,26 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <p id="rosterCount" class="summary-line"></p>
 <div class="table responsive-table roster-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">นักศึกษา</th><th scope="col" role="columnheader">ประเภททุน</th><th scope="col" role="columnheader">จัดการรายชื่อ</th></tr></thead><tbody role="rowgroup" id="rosterRows"></tbody></table></div>
 </section>
+<section id="typesPanel" hidden><h2>จัดการประเภททุน</h2>
+<label>เลือกประเภททุน<select id="editScholarshipType"></select></label>
+<form id="scholarshipType">
+<label>รหัสประเภททุน<input name="code" required pattern="[a-z][a-z0-9_]{1,39}" maxlength="40" placeholder="smart_idol"></label>
+<label>ชื่อประเภททุน<input name="name" required maxlength="180"></label>
+<label>GPAX ขั้นต่ำ<input name="min_gpax" type="number" min="0" max="4" step=".01"></label>
+<label style="width:100%">เงื่อนไขเพิ่มเติมสำหรับสัญญาทุน<textarea name="conditions" maxlength="4000" rows="4"></textarea></label>
+<div class="table" style="width:100%"><table><thead><tr><th>ชั้นปี</th><th>ชั่วโมงในช่วงประเมิน</th><th>หรือชั่วโมงสะสม</th><th>ช่วงประเมิน</th></tr></thead><tbody id="typeThresholds"></tbody></table></div>
+<p style="width:100%">เว้น GPAX หรือชั่วโมงทั้งสองช่องของชั้นปีนั้นได้หากไม่ใช้เกณฑ์ด้านนั้น เกณฑ์หลักมีผลกับทุกปีที่ไม่ได้ตั้งข้อยกเว้นไว้ เงื่อนไขเพิ่มเติมจะแสดงในข้อมูลทำสัญญาและ Excel</p>
+<button>บันทึกประเภททุน</button>
+</form></section>
 <section id="rulesPanel" hidden><h2>เกณฑ์กิจกรรมและข้อยกเว้นรายปี</h2>
-<div class="table"><table><thead><tr><th>ชั้นปี</th><th>ทุนเครือข่าย</th><th>ทุนคนละครึ่ง</th></tr></thead><tbody>
-<tr><td>1</td><td>40 ชม.</td><td>20 ชม.</td></tr>
-<tr><td>2</td><td>40 ชม. หรือสะสม 80</td><td>20 ชม. หรือสะสม 40</td></tr>
-<tr><td>3</td><td>30 ชม. หรือสะสม 110</td><td>15 ชม. หรือสะสม 55</td></tr>
-<tr><td>4 ภาคเรียนที่ 1</td><td>10 ชม. หรือสะสม 120</td><td>5 ชม. หรือสะสม 60</td></tr>
-</tbody></table></div>
+<p id="standardRule"></p>
 <form id="rules">
 <label>ประเภททุน<select name="kind" required></select></label><label>ชั้นปี<select name="level" required><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-<label>การประเมิน<select name="mode"><option value="standard">ใช้เกณฑ์ปกติ</option><option value="reduce">กำหนดชั่วโมงเฉพาะปีนี้</option><option value="waive">ยกเว้นกิจกรรม ใช้ผลการเรียน</option></select></label>
-<label id="policyHours" hidden>ชั่วโมงที่กำหนด<input type="number" min="0" max="99999" step=".01" name="hours"></label><button>บันทึกเกณฑ์</button></form><p id="ruleInfo"></p></section>
+<label>การประเมิน<select name="mode"><option value="standard">ใช้เกณฑ์ปกติ</option><option value="reduce">กำหนดชั่วโมงเฉพาะปีนี้ (ใช้ยอดช่วงประเมิน)</option><option value="waive">ยกเว้นกิจกรรม</option></select></label>
+<label id="policyHours" hidden>ชั่วโมงที่กำหนด<input type="number" min="0" max="99999" step=".01" name="hours"></label><label>GPAX เฉพาะปีนี้<input name="gpax" type="number" min="0" max="4" step=".01" placeholder="ใช้เกณฑ์หลัก"></label>
+<label class="check"><input name="waive_gpax" type="checkbox">ยกเว้น GPAX</label>
+<label>เหตุผลหรือเงื่อนไขเพิ่มเติม<input name="note" maxlength="1000"></label>
+<button>บันทึกเกณฑ์</button></form><p id="ruleInfo"></p></section>
 <section id="importPanel" hidden><h2>นำเข้ากิจกรรมเป็นกลุ่ม</h2>
 <p>เลือกปีการศึกษา แล้วอัปโหลด CSV หนึ่งแถวต่อกิจกรรมต่อคน ใช้วันที่ ค.ศ. รูปแบบ YYYY-MM-DD และระบุภาคเรียน 1 หรือ 2</p>
 <form id="importActivities"><label>ไฟล์กิจกรรม CSV<input name="file" type="file" accept=".csv,text/csv" required></label>
@@ -165,12 +175,20 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <label>อำเภอ / เขต<select name="guardian_district" required><option value="">เลือกอำเภอ / เขต</option></select></label>
 <label>ตำบล / แขวง<select name="guardian_subdistrict" required><option value="">เลือกตำบล / แขวง</option></select></label>
 </fieldset>
-<button id="saveGuardianContract">บันทึกเลขบัตรและที่อยู่ผู้ปกครอง</button></form></section>
+<fieldset id="guardianContactFields" class="contract-fields"><legend>วันเกิดและการติดต่อผู้ปกครอง</legend>
+<label>วันเดือนปีเกิด<input name="guardian_birth_date" type="date" min="1900-01-01" required></label>
+<div>อายุ <output id="guardianAge">—</output></div>
+<label>เบอร์โทรศัพท์<input name="guardian_phone" type="tel" autocomplete="tel" maxlength="25" required></label>
+</fieldset>
+<button id="saveGuardianContract">บันทึกข้อมูลผู้ปกครอง</button></form></section>
 <section id="contractPanel">
-<h2>ข้อมูลทำสัญญาทุน</h2><p id="contractStatus" role="status"></p><p id="studentLegacyAddress" hidden></p>
+<h2>ข้อมูลทำสัญญาทุน</h2><p id="contractStatus" role="status"></p><p id="contractConditions" style="white-space:pre-wrap" hidden></p><p id="studentLegacyAddress" hidden></p>
 <form id="contractForm" hidden>
 <fieldset id="studentContractFields" class="contract-fields"><legend>ข้อมูลนักศึกษาและที่อยู่ตามทะเบียนบ้าน</legend>
 <label>เลขบัตรประชาชน<input name="student_id_number" inputmode="numeric" maxlength="13" pattern="[0-9]{13}" required></label>
+<label>วันออกบัตร<input name="student_card_issue_date" type="date" min="1900-01-01" required></label>
+<label>วันบัตรหมดอายุ<input name="student_card_expiry_date" type="date" required></label>
+<label>เบอร์โทรศัพท์<input name="student_phone" type="tel" autocomplete="tel" maxlength="25" required></label>
 <label>วันเดือนปีเกิด<input name="student_birth_date" type="date" min="1900-01-01" required></label>
 <div>อายุ <output id="contractAge">—</output></div>
 <label>บ้านเลขที่<input name="student_house_no" maxlength="120" required></label>
@@ -225,7 +243,8 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 const projectUrl = 'https://uykuqjclrurlncdsfyst.supabase.co';
 const publicKey = 'sb_publishable_oOEQwdiNQr9lwdan7et1sQ_FmHpa9ps';
 const $ = id => document.getElementById(id);
-const kinds = {network:'ทุนเครือข่ายสถาบันการศึกษา',half:'ทุนการศึกษาคนละครึ่งสำหรับผู้ที่มีความสามารถพิเศษ'};
+let typeRecords=[];
+const kinds=Object.create(null);
 const states={active:'รับทุน',suspended:'ระงับทุน',revoked:'เพิกถอนทุน',pending:'รอประเมิน',unassigned:'ยังไม่ได้กำหนดทุน'};
 const studyStates={active:'กำลังศึกษา',dismissed:'คัดออก',removed:'ให้ออก',student_resigned:'ลาออกจากการเป็นนักศึกษา',scholarship_resigned:'ลาออกจากทุน'};
 const outcomes={pass:'ผ่าน',fail:'ไม่ผ่าน',pending:'รอสรุป'};
@@ -376,9 +395,10 @@ $('rosterSearch').addEventListener('input',renderRoster);
 async function refresh() {
   if(!$('year').reportValidity()) return;
   const version=++request, year=Number($('year').value);
-  const [rows,rules]=await Promise.all([api('list',{},year),role==='staff'?api('rules',{},year):[]]);
+  const [rows,rules,types]=await Promise.all([api('list',{},year),role==='staff'?api('rules',{},year):[],api('scholarship_types',{},year)]);
   if(version!==request) return;
   schoolYear=year;records=rows;
+  applyScholarshipTypes(types);
   if(role==='staff'){
     policyRecords=rules;showPolicy();
     for(const [key,[label,values]] of Object.entries(filterSpec)) {
@@ -438,10 +458,10 @@ async function openDetail(id) {
     study.reason.value=row.study_reason??'';$('computedLevel').textContent=row.year_level??'ระบุชั้นปีไม่ได้จากรหัส';
     updateGpaxPreview();updateReason();
     $('finalize').elements.final.checked=Boolean(row.hours_final);
-    $('finalizeLabel').textContent=row.award_level===4?'ยืนยันยอดกิจกรรมภาคเรียนที่ 1':'ยืนยันยอดกิจกรรมครบทั้งปี';
+    $('finalizeLabel').textContent=row.first_only?'ยืนยันยอดกิจกรรมภาคเรียนที่ 1':'ยืนยันยอดกิจกรรมครบทั้งปี';
     const criteria=row.activity_mode==='waive'?'ยกเว้นชั่วโมงกิจกรรม':
-      row.required_hours==null?'ยังไม่มีเกณฑ์กิจกรรมสำหรับชั้นปีนี้':
-      'เกณฑ์ '+row.required_hours+' ชม.'+(row.activity_mode!=='reduce'&&row.award_level>1?' หรือสะสม '+row.targets_cumulative_hours+' ชม.':'');
+      [row.required_hours==null?'':'เกณฑ์ '+row.required_hours+' ชม.',
+       row.targets_cumulative_hours==null?'':'สะสม '+row.targets_cumulative_hours+' ชม.'].filter(Boolean).join(' หรือ ')||'ไม่มีเกณฑ์ชั่วโมง';
     $('activitySummary').textContent=(row.activity_count??0)+' กิจกรรม · ทั้งปี '+(row.total_hours??0)+' ชม. · ช่วงประเมิน '+
       (row.period_hours??0)+' ชม. · สะสม '+(row.cumulative_hours??0)+' ชม. · '+criteria+' · '+(outcomes[row.hours_result]||'รอสรุป');
   }
@@ -492,19 +512,81 @@ bind('assign',async(data,form)=>{
   form.elements.codes.value=missing.join('\n');
   if(result.added) await refresh();
 });
+const typeLevels=[1,2,3,4];
+for(const level of typeLevels){
+  const row=node('tr');row.append(node('td',level));
+  for(const [prefix,label] of [['period','ชั่วโมงในช่วงประเมิน'],['cumulative','ชั่วโมงสะสม'],['scope','ช่วงประเมิน']]){
+    const cell=node('td'),input=node(prefix==='scope'?'select':'input');
+    input.name=prefix+level;input.setAttribute('aria-label',label+' ชั้นปี '+level);
+    if(prefix==='scope'){
+      input.add(new Option('ทั้งปี','year'));input.add(new Option('ภาคเรียนที่ 1','first'));
+    }else{
+      input.type='number';input.min='0';input.max='99999';input.step=prefix==='period'?'.01':'1';
+    }
+    cell.append(input);row.append(cell);
+  }
+  $('typeThresholds').append(row);
+}
+function applyScholarshipTypes(types){
+  typeRecords=types;
+  for(const key of Object.keys(kinds)) delete kinds[key];
+  for(const type of types) kinds[type.code]=type.name;
+  if(role==='staff'){
+    for(const id of ['assign','rules','study']) options($(id).elements.kind,kinds);
+    options($('editScholarshipType'),kinds,'เพิ่มประเภททุนใหม่');
+  }
+}
+function showScholarshipType(){
+  const form=$('scholarshipType'),type=typeRecords.find(row=>row.code===$('editScholarshipType').value);
+  form.reset();
+  for(const key of ['code','name','min_gpax','conditions']) form.elements[key].value=type?.[key]??'';
+  form.elements.code.readOnly=Boolean(type);
+  for(const level of typeLevels){
+    form.elements['period'+level].value=type?.period_hours[level-1]??'';
+    form.elements['cumulative'+level].value=type?.cumulative_hours[level-1]??'';
+    form.elements['scope'+level].value=type?.first_semester[level-1]?'first':'year';
+  }
+}
+$('editScholarshipType').onchange=showScholarshipType;
+bind('scholarshipType',async data=>{
+  const edit=Boolean($('editScholarshipType').value);
+  if(edit&&!confirm('แก้เกณฑ์หลักของทุนนี้? ผลประเมินของปีที่ใช้เกณฑ์หลักอาจเปลี่ยน')) return;
+  const optional=value=>value===''?null:Number(value);
+  await api('save_scholarship_type',{
+    code:data.code.trim(),name:data.name,conditions:data.conditions,edit,min_gpax:optional(data.min_gpax),
+    period_hours:typeLevels.map(level=>optional(data['period'+level])),
+    cumulative_hours:typeLevels.map(level=>optional(data['cumulative'+level])),
+    first_semester:typeLevels.map(level=>data['scope'+level]==='first')
+  },rosterYear());
+  await refresh();
+  $('editScholarshipType').value=data.code.trim();showScholarshipType();
+  $('notice').textContent='บันทึกประเภททุนแล้ว';
+});
 function togglePolicyHours(){
   const form=$('rules').elements,reduced=form.mode.value==='reduce';
   $('policyHours').hidden=!reduced;form.hours.required=reduced;form.hours.disabled=!reduced;
+  form.gpax.disabled=form.waive_gpax.checked;
 }
 function showPolicy(){
-  const form=$('rules').elements;
+  const form=$('rules').elements,level=Number(form.level.value)-1;
+  const type=typeRecords.find(item=>item.code===form.kind.value);
   const row=policyRecords.find(rule=>rule.kind===form.kind.value&&String(rule.award_level)===form.level.value);
-  form.mode.value=row?.mode||'standard';form.hours.value=row?.hours??'';togglePolicyHours();
-  $('ruleInfo').textContent=policyRecords.length?'ข้อยกเว้นที่บันทึก '+policyRecords.length+' รายการในปี '+schoolYear:'ปีนี้ใช้เกณฑ์มาตรฐานทุกประเภททุนและชั้นปี';
+  form.mode.value=row?.mode||'standard';form.hours.value=row?.hours??'';
+  form.gpax.value=row?.gpax_override??'';form.waive_gpax.checked=Boolean(row?.waive_gpax);
+  form.note.value=row?.note??'';togglePolicyHours();
+  const hours=[type?.period_hours[level],type?.cumulative_hours[level]];
+  $('standardRule').textContent='เกณฑ์หลัก · GPAX '+(type?.min_gpax??'ไม่กำหนด')+
+    ' · ชั่วโมงช่วงประเมิน '+(hours[0]??'ไม่กำหนด')+' · ชั่วโมงสะสม '+(hours[1]??'ไม่กำหนด')+
+    ' · '+(type?.first_semester[level]?'ภาคเรียนที่ 1':'ทั้งปี');
+  $('ruleInfo').textContent=row?'ใช้ข้อยกเว้นที่บันทึกไว้สำหรับปี '+schoolYear:'ใช้เกณฑ์หลักสำหรับปี '+schoolYear;
 }
 $('rules').elements.kind.onchange=showPolicy;$('rules').elements.level.onchange=showPolicy;
-$('rules').elements.mode.onchange=togglePolicyHours;
-bind('rules',async data=>{await api('rule',data);await refresh();$('notice').textContent='บันทึกเกณฑ์กิจกรรมปี '+schoolYear+' แล้ว';});
+$('rules').elements.mode.onchange=togglePolicyHours;$('rules').elements.waive_gpax.onchange=togglePolicyHours;
+bind('rules',async(data,form)=>{
+  const year=rosterYear(),waive_gpax=form.elements.waive_gpax.checked;
+  await api('rule',{...data,gpax:waive_gpax||!data.gpax?null:data.gpax,waive_gpax},year);
+  await refresh();$('notice').textContent='บันทึกเกณฑ์ปี '+year+' แล้ว';
+});
 function updateGpaxPreview() {
   const grade=$('record').elements,{gpa1,gpa2}=grade;
   const ready=[gpa1,gpa2].every(input=>input.value!==''&&input.validity.valid);
@@ -513,10 +595,12 @@ function updateGpaxPreview() {
   const waiting=grade.grade_wait_submit.checked;
   $('gradeDue').hidden=!waiting;grade.grade_due.required=waiting;grade.grade_due.disabled=!waiting;
   const blocked=!ready||grade.grade_incomplete.checked||grade.grade_wait_i.checked||waiting;
-  const kind=records.find(row=>row.id===selected)?.kind;
-  const minimum=kind==='network'?2.50:2.00;
+  const row=records.find(row=>row.id===selected);
+  const override=policyRecords.find(rule=>rule.kind===row?.kind&&rule.award_level===row?.award_level);
+  const minimum=row?.has_award?row.min_gpax:override?.waive_gpax?null:
+    override?.gpax_override??typeRecords.find(type=>type.code===row?.kind)?.min_gpax;
   $('gpaxPreview').textContent=ready?gpax.toFixed(2):'—';
-  $('gradePreview').textContent=blocked?'รอผลการเรียน':(gpax>=minimum?'ผ่าน':'ไม่ผ่าน')+' · เกณฑ์ '+minimum.toFixed(2);
+  $('gradePreview').textContent=minimum==null?'ไม่มีเกณฑ์ GPAX':blocked?'รอผลการเรียน':(gpax>=Number(minimum)?'ผ่าน':'ไม่ผ่าน')+' · เกณฑ์ '+Number(minimum).toFixed(2);
 }
 $('record').addEventListener('input',updateGpaxPreview);
 async function saveDetail(op,data,message){
@@ -667,6 +751,9 @@ $('studentNav').querySelector('[data-panel="historyPanel"]').addEventListener('c
 });
 const addressKeys=['house_no','village_no','subdistrict','district','province'];
 const contractKeys=['id_number',...addressKeys];
+const studentContractKeys=[...contractKeys,'birth_date','card_issue_date','card_expiry_date','phone'];
+const guardianContactKeys=['birth_date','phone'];
+const guardianContractKeys=[...contractKeys,...guardianContactKeys];
 let contractYear=null,contractRequest=0,addressDirectory=null,addressDirectoryRequest=null;
 const addressSelectKeys=['province','district','subdistrict'];
 function loadAddressDirectory(){
@@ -720,7 +807,8 @@ function clearContract(){
   $('guardianContractStatus').textContent='';
   $('guardianLegacyAddress').hidden=true;$('studentLegacyAddress').hidden=true;
   $('guardianContractFields').disabled=false;
-  $('contractStatus').textContent='';
+  for(const key of guardianContactKeys) $('guardianContractForm').elements['guardian_'+key].disabled=false;
+  $('contractStatus').textContent='';$('contractConditions').hidden=true;$('contractConditions').textContent='';
   $('contractExportStatus').textContent='';
 }
 function thaiToday(){
@@ -730,11 +818,27 @@ function ageYears(birth,today){
   if(!birth||birth>today) return null;
   return Number(today.slice(0,4))-Number(birth.slice(0,4))-(today.slice(5)<birth.slice(5)?1:0);
 }
-function updateContractAge(){
-  const age=ageYears($('contractForm').elements.student_birth_date.value,thaiToday());
-  $('contractAge').textContent=age==null?'—':age+' ปี';
+function updateContractAge(input,output){
+  const age=ageYears(input.value,thaiToday());
+  $(output).textContent=age==null?'—':age+' ปี';
 }
-$('contractForm').elements.student_birth_date.addEventListener('input',updateContractAge);
+const studentBirth=$('contractForm').elements.student_birth_date;
+const guardianBirth=$('guardianContractForm').elements.guardian_birth_date;
+studentBirth.addEventListener('input',()=>updateContractAge(studentBirth,'contractAge'));
+guardianBirth.addEventListener('input',()=>updateContractAge(guardianBirth,'guardianAge'));
+const issueDate=$('contractForm').elements.student_card_issue_date;
+const expiryDate=$('contractForm').elements.student_card_expiry_date;
+issueDate.addEventListener('input',()=>{expiryDate.min=issueDate.value||'1900-01-01';});
+function applyGuardianContractLock(guardian,confirmed){
+  const locked=Boolean(confirmed&&guardian.id_number);
+  $('guardianContractFields').disabled=locked;
+  const form=$('guardianContractForm');
+  for(const key of guardianContactKeys) form.elements['guardian_'+key].disabled=locked&&Boolean(guardian[key]);
+  const complete=locked&&guardianContactKeys.every(key=>guardian[key]);
+  $('saveGuardianContract').hidden=complete;
+  $('guardianContractStatus').textContent=complete?'ข้อมูลผู้ปกครองยืนยันแล้ว':
+    locked?'เลขบัตรและที่อยู่ยืนยันแล้ว กรุณากรอกวันเกิดและเบอร์โทรศัพท์ที่ยังขาด':'';
+}
 async function loadContract(year){
   clearContract();
   const version=contractRequest;
@@ -748,17 +852,19 @@ async function loadContract(year){
   const [data]=await Promise.all([api('contract_get',{},year),loadAddressDirectory()]);
   if(version!==contractRequest||schoolYear!==year) return;
   const form=$('contractForm'),guardianForm=$('guardianContractForm');
-  for(const key of [...contractKeys,'birth_date']) form.elements['student_'+key].value=data.student?.[key]??'';
-  for(const key of contractKeys) guardianForm.elements['guardian_'+key].value=data.guardian?.[key]??'';
-  form.elements.student_birth_date.max=thaiToday();
+  for(const key of studentContractKeys) form.elements['student_'+key].value=data.student?.[key]??'';
+  for(const key of guardianContractKeys) guardianForm.elements['guardian_'+key].value=data.guardian?.[key]??'';
+  studentBirth.max=guardianBirth.max=issueDate.max=thaiToday();
+  expiryDate.min=issueDate.value||'1900-01-01';
   const guardianLocked=Boolean(row.guardian_confirmed_at&&data.guardian?.id_number);
   setContractAddress('student',data.student??{});
   setContractAddress('guardian',data.guardian??{},guardianLocked);
-  $('guardianContractFields').disabled=guardianLocked;
-  $('saveGuardianContract').hidden=guardianLocked;
-  $('guardianContractStatus').textContent=guardianLocked?'เลขบัตรและที่อยู่ผู้ปกครองยืนยันแล้ว':'';
-  $('contractStatus').textContent='ปีการศึกษา '+year;
-  contractYear=year;form.hidden=false;guardianForm.hidden=false;updateContractAge();
+  applyGuardianContractLock(data.guardian??{},row.guardian_confirmed_at);
+  $('contractStatus').textContent='ปีการศึกษา '+year+' · '+(kinds[row.kind]||row.kind);
+  const conditions=typeRecords.find(type=>type.code===row.kind)?.conditions;
+  $('contractConditions').textContent=conditions||'';$('contractConditions').hidden=!conditions;
+  contractYear=year;form.hidden=false;guardianForm.hidden=false;
+  updateContractAge(studentBirth,'contractAge');updateContractAge(guardianBirth,'guardianAge');
 }
 for(const panel of ['contractPanel','guardianPanel']){
   $('studentNav').querySelector('[data-panel="'+panel+'"]').addEventListener('click',()=>{
@@ -766,8 +872,8 @@ for(const panel of ['contractPanel','guardianPanel']){
   });
 }
 for(const [formId,person,keys,label] of [
-  ['contractForm','student',[...contractKeys,'birth_date'],'ข้อมูลทำสัญญาทุน'],
-  ['guardianContractForm','guardian',contractKeys,'เลขบัตรและที่อยู่ผู้ปกครอง']
+  ['contractForm','student',studentContractKeys,'ข้อมูลทำสัญญาทุน'],
+  ['guardianContractForm','guardian',guardianContractKeys,'ข้อมูลผู้ปกครอง']
 ]){
   bind(formId,async data=>{
     const year=contractYear;
@@ -775,13 +881,14 @@ for(const [formId,person,keys,label] of [
     const fields=Object.fromEntries(keys.map(key=>[key,(data[person+'_'+key]||'').trim()]));
     await api('contract_save',{[person]:fields},year);
     if(schoolYear!==year||contractYear!==year) return;
-    $(person+'LegacyAddress').hidden=true;
+    if(person==='student'||!$('guardianContractFields').disabled) $(person+'LegacyAddress').hidden=true;
     if(person==='guardian'){
       const [row]=await api('list',{},year);
       if(schoolYear!==year||contractYear!==year) return;
-      const locked=Boolean(row?.guardian_confirmed_at);
-      $('guardianContractFields').disabled=locked;$('saveGuardianContract').hidden=locked;
-      $('guardianContractStatus').textContent=locked?'เลขบัตรและที่อยู่ผู้ปกครองยืนยันแล้ว':'';
+      const guardian=Object.fromEntries(guardianContractKeys.map(key=>[
+        key,$('guardianContractForm').elements['guardian_'+key].value
+      ]));
+      applyGuardianContractLock(guardian,row?.guardian_confirmed_at);
     }
     $('notice').textContent='บันทึก'+label+'ปี '+year+' แล้ว';
   });
@@ -791,12 +898,13 @@ function makeContractWorkbook(rows){
     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const addresses=['บ้านเลขที่','หมู่','ตำบล/แขวง','อำเภอ/เขต','จังหวัด'];
   const headers=['ปีการศึกษา','รหัสนักศึกษา','ชื่อ–สกุลนักศึกษา','คณะ','สาขาวิชา','ประเภททุน','เลขบัตรประชาชนนักศึกษา',
-    'วันเดือนปีเกิด (ค.ศ.)','อายุ (ปี)',...addresses.map(x=>x+'นักศึกษา'),'ชื่อ–สกุลผู้ปกครอง','ความเกี่ยวข้อง',
-    'เลขบัตรประชาชนผู้ปกครอง',...addresses.map(x=>x+'ผู้ปกครอง')];
+    'วันเดือนปีเกิดนักศึกษา (ค.ศ.)','อายุนักศึกษา (ปี)','วันออกบัตร (ค.ศ.)','วันบัตรหมดอายุ (ค.ศ.)','เบอร์โทรศัพท์นักศึกษา',...addresses.map(x=>x+'นักศึกษา'),'ชื่อ–สกุลผู้ปกครอง','ความเกี่ยวข้อง',
+    'เลขบัตรประชาชนผู้ปกครอง','วันเดือนปีเกิดผู้ปกครอง (ค.ศ.)','อายุผู้ปกครอง (ปี)','เบอร์โทรศัพท์ผู้ปกครอง',...addresses.map(x=>x+'ผู้ปกครอง'),'เงื่อนไขเพิ่มเติมของประเภททุน'];
   const sheetRows=[headers,...rows.map(row=>[
     row.year,row.student_code,row.full_name,row.faculty,row.major,kinds[row.kind],row.student.id_number,row.student.birth_date,row.age,
+    row.student.card_issue_date,row.student.card_expiry_date,row.student.phone,
     ...addressKeys.map(key=>row.student[key]),row.guardian_name,row.kinship||kin[row.relationship],row.guardian.id_number,
-    ...addressKeys.map(key=>row.guardian[key])
+    row.guardian.birth_date,row.guardian_age,row.guardian.phone,...addressKeys.map(key=>row.guardian[key]),row.conditions
   ])];
   const sheet=sheetRows.map((row,index)=>'<row r="'+(index+1)+'">'+row.map(value=>
     typeof value==='number'?'<c><v>'+value+'</v></c>':'<c t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>'
@@ -866,7 +974,9 @@ async function sessionView(session) {
   else{
     const history=await api('student_history');
     $('year').value=history.current_year;
-    showStudentPanel('contractPanel');renderHistory(history);
+    showStudentPanel('contractPanel');
+    await refresh();renderHistory(history);
+    $('workspace').hidden=false;$('student').hidden=false;return;
   }
   await refresh();
   $('workspace').hidden=false;$('staff').hidden=role!=='staff';$('student').hidden=role!=='student';

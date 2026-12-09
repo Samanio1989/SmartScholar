@@ -100,6 +100,9 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <label>อีเมล<input required type="email" autocomplete="username" name="email"></label>
 <label>รหัสผ่าน<input required name="password" type="password" autocomplete="current-password"></label>
 <button>เข้าสู่ระบบ</button></form>
+<details id="forgotPassword"><summary>ลืมรหัสผ่าน</summary>
+<form id="forgotPasswordForm"><label>อีเมลที่ใช้เข้าสู่ระบบ<input required type="email" name="email" autocomplete="email"></label><button>ส่งลิงก์ตั้งรหัสผ่านใหม่</button></form>
+</details>
 <p>นักศึกษาทุนเข้าใช้ครั้งแรกด้วยอีเมลรหัสนักศึกษา@aru.ac.th และใช้รหัสนักศึกษาเป็นรหัสผ่านเริ่มต้น</p></section>
 <section id="passwordSetup" hidden><h2>ตั้งรหัสผ่านใหม่</h2>
 <form id="newPassword"><label>รหัสผ่านใหม่ (อย่างน้อย 12 ตัวอักษร)<input required type="password" name="password" minlength="12" autocomplete="new-password"></label>
@@ -121,11 +124,24 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 </nav></aside>
 <div class="staff-content">
 <section id="authHistoryPanel" hidden><h2>ประวัติการเข้าสู่ระบบและรหัสผ่าน</h2>
-<div class="actions"><label>ค้นหาอีเมลหรือรหัสนักศึกษา<input id="authSearch" type="search"></label><button type="button" id="refreshAuthHistory" class="secondary">โหลดประวัติล่าสุด</button></div>
+<form id="authFilters">
+<label>รหัสนักศึกษา ชื่อ–สกุล หรืออีเมล<input name="query" type="search"></label>
+<label>บทบาท<select name="role"><option value="">ทั้งหมด</option><option value="student">นักศึกษา</option><option value="staff">ผู้ดูแลระบบ</option></select></label>
+<label>รายการ<select name="event"><option value="">ทั้งหมด</option><option value="login">เข้าสู่ระบบ</option><option value="password_change">เปลี่ยนรหัสผ่าน</option></select></label>
+<label>ตั้งแต่วันที่<input type="date" name="from"></label><label>ถึงวันที่<input type="date" name="to"></label>
+<button>ค้นหา / โหลดล่าสุด</button>
+</form>
 <h3>สถานะบัญชี</h3>
-<div class="table"><table><thead><tr><th>ชื่อ–สกุล</th><th>อีเมล</th><th>บทบาท</th><th>สถานะรหัสผ่าน</th><th>เปลี่ยนล่าสุด</th></tr></thead><tbody id="authAccounts"></tbody></table></div>
-<h3>รายการล่าสุด (สูงสุด 200 รายการ)</h3>
-<div class="table"><table><thead><tr><th>วันและเวลา</th><th>อีเมล</th><th>รายการ</th></tr></thead><tbody id="authEvents"></tbody></table></div>
+<div class="table"><table><thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ–สกุล</th><th>อีเมล</th><th>บทบาท</th><th>สถานะรหัสผ่าน</th><th>เปลี่ยนล่าสุด</th><th>จัดการ</th></tr></thead><tbody id="authAccounts"></tbody></table></div>
+<h3>ประวัติตามตัวกรอง (สูงสุด 200 รายการ)</h3>
+<div class="table"><table><thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ–สกุล</th><th>อีเมล</th><th>วันและเวลา</th><th>รายการ</th></tr></thead><tbody id="authEvents"></tbody></table></div>
+<dialog id="adminPasswordDialog">
+<h2>ตั้งรหัสผ่านให้นักศึกษา</h2><p id="adminPasswordTarget"></p><p id="adminPasswordError" role="alert"></p>
+<form id="adminPasswordForm">
+<label>รหัสผ่านใหม่ (อย่างน้อย 12 ตัวอักษร)<input required minlength="12" type="password" name="password" autocomplete="new-password"></label>
+<label>ยืนยันรหัสผ่านใหม่<input required minlength="12" type="password" name="confirmation" autocomplete="new-password"></label>
+<button>ตั้งรหัสผ่านใหม่</button><button type="button" class="secondary" id="cancelAdminPassword">ยกเลิก</button>
+</form></dialog>
 </section>
 <section id="rosterPanel" hidden><h2>กำหนดรายชื่อผู้รับทุน</h2>
 <form id="assign"><label>ประเภททุน<select name="kind" required></select></label>
@@ -167,6 +183,9 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <div class="filters">
 <label>ค้นหารหัสนักศึกษา ชื่อ หรือผู้ปกครอง<input id="contractSearch" type="search"></label>
 <label>ประเภททุน<select id="contractTypeFilter"></select></label>
+<label>ชั้นปี<select id="contractLevelFilter"></select></label>
+<label>คณะ<select id="contractFacultyFilter"></select></label>
+<label>สาขาวิชา<select id="contractMajorFilter"></select></label>
 <label>สถานะข้อมูล<select id="contractFilter">
 <option value="all">สัญญาทั้งหมด</option><option value="guardian">มีข้อมูลผู้ปกครองและยังไม่ยืนยัน</option>
 <option value="ready">พร้อมยืนยัน</option><option value="pending">ยังไม่ยืนยันทั้งหมด</option>
@@ -201,6 +220,8 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 </nav></aside>
 <div class="staff-content"><section id="studentPasswordPanel" hidden><h2>เปลี่ยนรหัสผ่าน</h2>
 <form id="changeStudentPassword">
+<label>ยืนยันอีเมลที่ใช้เข้าสู่ระบบ<input required type="email" name="email" autocomplete="username" aria-describedby="studentAccountEmail"></label>
+<small id="studentAccountEmail"></small>
 <label>รหัสผ่านปัจจุบัน<input required type="password" name="current" autocomplete="current-password"></label>
 <label>รหัสผ่านใหม่ (อย่างน้อย 12 ตัวอักษร)<input required type="password" name="password" minlength="12" autocomplete="new-password"></label>
 <label>ยืนยันรหัสผ่านใหม่<input required type="password" name="confirmation" minlength="12" autocomplete="new-password"></label>
@@ -1039,8 +1060,10 @@ const contractSelection=new Set();
 function filteredContracts(){
   const term=$('contractSearch').value.trim().toLowerCase();
   const mode=$('contractFilter').value,type=$('contractTypeFilter').value;
+  const level=$('contractLevelFilter').value,faculty=$('contractFacultyFilter').value,major=$('contractMajorFilter').value;
   return contractQueue.filter(row=>
     (!type||row.kind===type)&&
+    (!level||String(row.year_level)===level)&&(!faculty||row.faculty===faculty)&&(!major||row.major===major)&&
     (!term||[row.student_code,row.full_name,row.guardian_name].some(value=>String(value??'').toLowerCase().includes(term)))&&
     (mode==='all'||(mode==='confirmed'&&row.confirmed_at)||(mode==='pending'&&!row.confirmed_at)||
       (mode==='guardian'&&row.has_guardian&&!row.confirmed_at)||(mode==='ready'&&row.ready&&!row.confirmed_at)));
@@ -1066,7 +1089,10 @@ function renderContractQueue(){
     button.disabled=!row.confirmed_at&&!row.ready;
     button.onclick=()=>run(()=>row.confirmed_at?openContractPrint(row.student_id,rosterYear()):confirmContracts([row.student_id]),button);
     actions.append(button);
-    tr.append(pick,node('td',row.student_code+' · '+row.full_name),node('td',kinds[row.kind]||row.kind),
+    const student=node('td',row.student_code+' · '+row.full_name);
+    const course=[row.year_level?'ชั้นปี '+row.year_level:null,row.faculty,row.major].filter(Boolean);
+    if(course.length) student.append(node('div',course.join(' · '),'muted'));
+    tr.append(pick,student,node('td',kinds[row.kind]||row.kind),
       node('td',row.guardian_name||'ยังไม่มีข้อมูล'),node('td',row.confirmed_at?
         'ยืนยันแล้ว · '+thaiDateTime(row.confirmed_at):row.ready?'พร้อมยืนยัน':'ข้อมูลยังไม่ครบหรือไม่พร้อมยืนยัน'),actions);
     return labelTableRow(tr,'contractQueueRows');
@@ -1077,7 +1103,17 @@ async function loadContractQueue(year){
   contractQueue=[];contractQueueYear=null;contractSelection.clear();renderContractQueue();
   const rows=await api('contract_queue',{},year);
   if(token!==queueRequest||schoolYear!==year||role!=='staff') return;
-  contractQueue=rows;contractQueueYear=year;renderContractQueue();
+  contractQueue=rows;contractQueueYear=year;
+  for(const [id,key,placeholder] of [
+    ['contractLevelFilter','year_level','ชั้นปีทั้งหมด'],
+    ['contractFacultyFilter','faculty','คณะทั้งหมด'],
+    ['contractMajorFilter','major','สาขาวิชาทั้งหมด']
+  ]){
+    const values=[...new Set(rows.map(row=>row[key]).filter(value=>value!=null&&value!==''))];
+    values.sort((a,b)=>String(a).localeCompare(String(b),'th',{numeric:true}));
+    options($(id),Object.fromEntries(values.map(value=>[value,key==='year_level'?'ชั้นปี '+value:value])),placeholder);
+  }
+  renderContractQueue();
 }
 async function confirmContracts(ids){
   const year=rosterYear();
@@ -1087,7 +1123,7 @@ async function confirmContracts(ids){
   $('notice').textContent='ยืนยันสำเร็จ '+result.confirmed+' รายการ · ข้าม '+result.skipped+' รายการ (ยืนยันแล้วหรือไม่เข้าเงื่อนไข)';
   if(schoolYear===year&&role==='staff') await loadContractQueue(year);
 }
-for(const id of ['contractSearch','contractFilter','contractTypeFilter']){
+for(const id of ['contractSearch','contractFilter','contractTypeFilter','contractLevelFilter','contractFacultyFilter','contractMajorFilter']){
   $(id).addEventListener('input',()=>{contractSelection.clear();renderContractQueue();});
 }
 $('selectAllContracts').onchange=()=>{
@@ -1146,34 +1182,78 @@ async function openContractPrint(id,year){
 $('closeContractPrint').onclick=()=>$('contractPrintDialog').close();
 $('printContractNow').onclick=()=>window.print();
 
-let studentEmail='', authHistory=null;
+let accountEmail='', authHistory=null, passwordTarget='', recovering=false;
 const authDateFormat=new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'});
+const authDate=value=>value?authDateFormat.format(new Date(value)):'—';
+function authRow(values){
+  const row=node('tr');row.append(...values.map(value=>node('td',value??'—')));return row;
+}
 function renderAuthHistory(){
-  const query=$('authSearch').value.trim().toLowerCase();
-  const accounts=(authHistory?.accounts||[]).filter(a=>[a.email,a.student_code,a.name].some(value=>value?.toLowerCase().includes(query)));
-  const emails=new Set(accounts.map(a=>a.email));
-  const date=value=>value?authDateFormat.format(new Date(value)):'—';
-  const rows=items=>items.map(values=>{const row=node('tr');row.append(...values.map(value=>node('td',value)));return row;});
-  $('authAccounts').replaceChildren(...rows(accounts.map(a=>[a.name,a.email,a.role==='staff'?'ผู้ดูแลระบบ':'นักศึกษา',a.pending?'รอตั้งรหัสผ่าน':a.password_changed_at?'เปลี่ยนรหัสผ่านแล้ว':'ไม่มีประวัติการเปลี่ยน',date(a.password_changed_at)])));
-  $('authEvents').replaceChildren(...rows((authHistory?.events||[]).filter(e=>emails.has(e.email)).map(e=>[date(e.occurred_at),e.email,e.event==='login'?'เข้าสู่ระบบสำเร็จ':'เปลี่ยนรหัสผ่าน'])));
+  $('authAccounts').replaceChildren(...(authHistory?.accounts||[]).map(a=>{
+    const row=authRow([a.student_code,a.name,a.email,a.role==='staff'?'ผู้ดูแลระบบ':'นักศึกษา',a.pending?'รอตั้งรหัสผ่าน':a.password_changed_at?'เปลี่ยนรหัสผ่านแล้ว':'ไม่มีประวัติการเปลี่ยน',authDate(a.password_changed_at)]);
+    const cell=node('td');
+    if(a.role==='student'){
+      const button=node('button','ตั้งรหัสผ่านใหม่','secondary');button.type='button';
+      button.onclick=()=>{
+        passwordTarget=a.student_code;
+        $('adminPasswordTarget').textContent=[a.student_code,a.name,a.email].join(' · ');
+        $('adminPasswordError').textContent='';
+        $('adminPasswordDialog').showModal();
+      };
+      cell.append(button);
+    }
+    row.append(cell);return row;
+  }));
+  $('authEvents').replaceChildren(...(authHistory?.events||[]).map(e=>authRow([
+    e.student_code,e.name,e.email,authDate(e.occurred_at),e.event==='login'?'เข้าสู่ระบบสำเร็จ':'เปลี่ยนรหัสผ่าน'
+  ])));
 }
 async function loadAuthHistory(){
-  authHistory=await api('auth_history');renderAuthHistory();
+  const filters=payload($('authFilters'));
+  if(filters.from&&filters.to&&filters.from>filters.to) throw Error('วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด');
+  authHistory=await api('auth_history',filters);renderAuthHistory();
 }
-$('authSearch').oninput=renderAuthHistory;
-$('refreshAuthHistory').onclick=()=>run(loadAuthHistory,$('refreshAuthHistory'));
+bind('authFilters',loadAuthHistory);
 $('staffNav').querySelector('[data-panel="authHistoryPanel"]').addEventListener('click',()=>run(loadAuthHistory));
+$('cancelAdminPassword').onclick=()=>$('adminPasswordDialog').close();
+$('adminPasswordDialog').onclose=()=>{passwordTarget='';$('adminPasswordForm').reset();};
+$('adminPasswordForm').onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const data=payload(form);
+  const button=event.submitter;
+  $('adminPasswordError').textContent='';
+  button.disabled=true;
+  try{
+    if(data.password!==data.confirmation) throw Error('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+    if(data.password.includes(passwordTarget)||new TextEncoder().encode(data.password).length>72)
+      throw Error('รหัสผ่านต้องไม่มีรหัสนักศึกษาและยาวไม่เกิน 72 ไบต์');
+    const {error}=await db.functions.invoke('student-password-reset',{body:{student_code:passwordTarget,password:data.password}});
+    if(error){
+      const response=await error.context?.json?.().catch(()=>null);
+      throw Error(response?.error||'ตั้งรหัสผ่านไม่ได้ กรุณาตรวจสอบการเชื่อมต่อบริการ');
+    }
+    $('adminPasswordDialog').close();
+    $('notice').textContent='ตั้งรหัสผ่านใหม่ให้นักศึกษาแล้ว';
+    await run(loadAuthHistory);
+  }catch(error){$('adminPasswordError').textContent=error.message;}
+  finally{button.disabled=false;}
+};
 
 async function sessionView(session) {
   $('workspace').hidden=true;$('staff').hidden=true;$('student').hidden=true;
-  $('passwordSetup').hidden=true;studentEmail='';
+  $('passwordSetup').hidden=true;accountEmail='';
   if(!session){
-    authHistory=null;$('authSearch').value='';renderAuthHistory();
+    authHistory=null;$('authFilters').reset();renderAuthHistory();
     $('newPassword').reset();$('changeStudentPassword').reset();
   }
   $('login').hidden=Boolean(session);$('logout').hidden=!session;
   $('accountName').hidden=true;showPhoto('accountPhoto',null);
   if(!session){queueRequest++;contractQueue=[];contractQueueYear=null;contractSelection.clear();$('contractQueueRows').replaceChildren();$('contractPrintBody').replaceChildren();$('contractPrintDialog').close();clearContract();$('historyYears').replaceChildren();$('historySummary').textContent='';records=[];visible=[];$('notice').textContent='';return;}
+  if(recovering){
+    accountEmail=session.user.email||'';
+    $('passwordSetup').hidden=false;return;
+  }
   const profile=await api('profile');
   if(profile.password_session_expired){
     const {error}=await db.auth.signOut({scope:'local'});
@@ -1182,7 +1262,8 @@ async function sessionView(session) {
     $('notice').textContent='กรุณาเข้าสู่ระบบด้วยรหัสผ่านปัจจุบัน';return;
   }
   role=profile.role;
-  if(role==='student') studentEmail=profile.email;
+  accountEmail=profile.email;
+  $('studentAccountEmail').textContent=role==='student'?accountEmail:'';
   $('signedInName').textContent=profile.full_name||'—';
   $('signedInRole').textContent=role==='staff'?'ผู้ดูแลระบบ · Admin':'นักศึกษา · Student';
   $('accountName').hidden=false;showPhoto('accountPhoto',profile.photo);
@@ -1203,11 +1284,12 @@ async function sessionView(session) {
 }
 async function saveStudentPassword(data,form){
   if(data.password!==data.confirmation) throw Error('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
-  const code=studentEmail.split('@')[0];
-  if(data.password.includes(code)) throw Error('กรุณาตั้งรหัสผ่านที่ไม่มีรหัสนักศึกษา');
+  const code=/^([0-9]+)@aru[.]ac[.]th$/i.exec(accountEmail)?.[1];
+  if(code&&data.password.includes(code)) throw Error('กรุณาตั้งรหัสผ่านที่ไม่มีรหัสนักศึกษา');
   if(data.current){
+    if(data.email.trim().toLowerCase()!==accountEmail.toLowerCase()) throw Error('อีเมลไม่ตรงกับบัญชีที่เข้าสู่ระบบ');
     if(data.password===data.current) throw Error('กรุณาใช้รหัสผ่านใหม่ที่ต่างจากรหัสผ่านปัจจุบัน');
-    const {error}=await db.auth.signInWithPassword({email:studentEmail,password:data.current});
+    const {error}=await db.auth.signInWithPassword({email:accountEmail,password:data.current});
     if(error) throw Error('รหัสผ่านปัจจุบันไม่ถูกต้อง หรือไม่สามารถยืนยันได้');
   }
   const {error}=await db.auth.updateUser({password:data.password});
@@ -1215,22 +1297,57 @@ async function saveStudentPassword(data,form){
   form.reset();
   const {error:logoutError}=await db.auth.signOut();
   if(logoutError) throw logoutError;
+  clearRecovery();
   await sessionView(null);$('notice').textContent='เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่';
 }
 bind('newPassword',saveStudentPassword);
 bind('changeStudentPassword',saveStudentPassword);
+function clearRecovery(){
+  recovering=false;
+  const url=new URL(location.href);
+  if(url.searchParams.has('reset_password')){
+    url.searchParams.delete('reset_password');url.hash='';
+    history.replaceState(history.state,'',url);
+  }
+}
+bind('forgotPasswordForm',async(data,form)=>{
+  const redirect=new URL(location.href);
+  if(!['https:','http:'].includes(redirect.protocol)) throw Error('กรุณาเปิดระบบผ่านเว็บเพื่อขอลิงก์ตั้งรหัสผ่าน');
+  redirect.search='';redirect.hash='';redirect.searchParams.set('reset_password','1');
+  const {error}=await db.auth.resetPasswordForEmail(data.email.trim(),{redirectTo:redirect.href});
+  if(error) throw Error('ส่งคำขอไม่สำเร็จ กรุณาลองใหม่ภายหลัง');
+  form.reset();$('forgotPassword').open=false;
+  $('notice').textContent='หากอีเมลนี้อยู่ในระบบ จะได้รับลิงก์ตั้งรหัสผ่านใหม่';
+});
 bind('loginForm',async(data,form)=>{
   const {data:auth,error}=await db.auth.signInWithPassword(data);
   if(error) throw Error('เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบอีเมลและรหัสผ่าน');
   form.reset();await sessionView(auth.session);
 });
 $('logout').onclick=()=>run(async()=>{
-  const {error}=await db.auth.signOut();if(error) throw error;await sessionView(null);
+  const {error}=await db.auth.signOut();if(error) throw error;clearRecovery();await sessionView(null);
 },$('logout'));
 run(async()=>{
   if(!projectUrl.startsWith('https://')||publicKey.startsWith('YOUR_')) throw Error('กรุณาตั้งค่า URL และ Publishable Key ของ Supabase ก่อนเปิดใช้งาน');
+  const redirect=new URL(location.href);
+  const fragment=new URLSearchParams(redirect.hash.slice(1));
+  const isResetRoute=redirect.searchParams.has('reset_password');
   db=window.supabase.createClient(projectUrl,publicKey);
-  const {data,error}=await db.auth.getSession();if(error) throw error;
+  db.auth.onAuthStateChange(event=>{
+    if(event==='PASSWORD_RECOVERY') recovering=true;
+  });
+  const {data,error}=await db.auth.getSession();
+  if(error) throw error;
+  recovering=Boolean(data.session&&(recovering||
+    (fragment.get('type')==='recovery'&&fragment.get('access_token')===data.session.access_token)));
+  if(isResetRoute&&!recovering){
+    if(data.session){
+      const logout=await db.auth.signOut({scope:'local'});
+      if(logout.error) throw logout.error;
+    }
+    clearRecovery();await sessionView(null);
+    $('notice').textContent='ลิงก์ตั้งรหัสผ่านไม่ถูกต้องหรือหมดอายุ กรุณาขอลิงก์ใหม่';return;
+  }
   await sessionView(data.session);
 });
 </script></body></html>

@@ -363,6 +363,7 @@ const nextStates={...states,active:'รับทุนการศึกษา�
 const adminFundStates={...states,pending:'รอพิจารณา'};
 function adminFundStatus(row){
   if(!row.kind||row.status==='revoked') return row.status;
+  if(row.has_award&&row.status==='active'&&Number(row.award_level??row.year_level)===1) return 'active';
   if(row.gpa_result==='fail'||row.hours_result==='fail') return 'suspended';
   return row.gpa_result==='pass'&&row.hours_result==='pass'?'active':'pending';
 }

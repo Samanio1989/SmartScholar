@@ -80,7 +80,7 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 .contract-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;min-width:0;width:100%;margin:0;border:1px solid #dce6df;border-radius:12px;padding:14px}
 .contract-fields legend{font-weight:700}.contract-fields input,.contract-fields select{width:100%;min-width:0}
 .contract-print-photo{float:right;width:85px;height:105px;object-fit:cover}
-.contract-signature{margin-top:20px;break-inside:avoid}.contract-preserve{white-space:pre-wrap}
+.contract-signature{margin-top:20px;break-inside:avoid;text-align:center}.contract-signature p{margin:3px 0}#contractWitnesses{width:100%}.contract-preserve{white-space:pre-wrap}
 #contractPrintBody h3{break-after:avoid}
 @media print{
   body>*:not(#contractPrintDialog){display:none!important}
@@ -114,6 +114,7 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <aside id="staffSidebar" class="staff-sidebar">
 <nav id="staffNav" class="staff-nav" aria-label="เมนูจัดการทุน">
 <button type="button" data-panel="contractConfirmPanel" aria-controls="contractConfirmPanel">ยืนยันข้อมูลทำสัญญาทุน</button>
+<button type="button" data-panel="contractPrintSettingsPanel" aria-controls="contractPrintSettingsPanel">ตั้งค่าหน้าพิมพ์และผู้ลงนาม</button>
 <button type="button" data-panel="contractExportPanel" aria-controls="contractExportPanel">ส่งออกข้อมูลทำสัญญาทุน</button>
 <button type="button" data-panel="reportPanel" aria-controls="reportPanel" aria-current="true">รายชื่อนักศึกษาและรายงาน</button>
 <button type="button" data-panel="rosterPanel" aria-controls="rosterPanel">กำหนดรายชื่อผู้รับทุน</button>
@@ -196,6 +197,25 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <p id="contractQueueCount" role="status"></p>
 <div class="table responsive-table"><table><thead><tr><th>เลือก</th><th>นักศึกษา</th><th>ประเภททุน</th>
 <th>ผู้ปกครอง</th><th>สถานะสัญญา</th><th>ดำเนินการ</th></tr></thead><tbody id="contractQueueRows"></tbody></table></div>
+</section>
+<section id="contractPrintSettingsPanel" hidden>
+<h2>ตั้งค่าหน้าพิมพ์และผู้ลงนาม</h2>
+<form id="printSettingsSearch">
+<label>ปีการศึกษา<input required name="year" type="number" min="2500" max="2800"></label>
+<label>ประเภททุน<select required name="kind"></select></label>
+<button>โหลดการตั้งค่า</button>
+</form>
+<form id="printSettingsForm" hidden>
+<label>ชื่อ–สกุลผู้มีอำนาจลงนามแทนผู้ให้ทุน<input required name="grantor_name" maxlength="180"></label>
+<label>ตำแหน่งผู้ลงนามแทนผู้ให้ทุน<input required name="grantor_title" maxlength="180"></label>
+<label>ชื่อฟอนต์ที่ติดตั้งในเครื่อง<input name="font" maxlength="100" placeholder="TH Sarabun New"></label>
+<label>ขนาดตัวอักษร (pt)<input required name="font_size" type="number" min="10" max="24" step="1"></label>
+<label>ระยะบรรทัด<select name="spacing"><option>1.2</option><option>1.4</option><option>1.6</option><option>1.8</option></select></label>
+<label>การจัดแนวเนื้อหา<select name="alignment"><option value="start">ชิดซ้าย</option><option value="justify">ชิดสองขอบ</option></select></label>
+<fieldset id="contractWitnesses"><legend>พยาน</legend><div id="contractWitnessRows"></div>
+<button type="button" class="secondary" id="addContractWitness">เพิ่มพยาน</button></fieldset>
+<button>บันทึกการตั้งค่า</button>
+</form>
 </section>
 <section id="contractExportPanel" hidden>
 <h2>ส่งออกข้อมูลทำสัญญาทุน</h2>
@@ -1136,10 +1156,64 @@ $('confirmSelectedContracts').onclick=()=>run(()=>confirmContracts([...contractS
 $('staffNav').querySelector('[data-panel="contractConfirmPanel"]').addEventListener('click',()=>run(()=>loadContractQueue(rosterYear())));
 $('printStudentContract').onclick=()=>run(()=>openContractPrint(null,rosterYear()),$('printStudentContract'));
 
+let printSettingsRequest=0,printSettingsKey=null;
+function addContractWitness(witness={}){
+  const list=$('contractWitnessRows');
+  if(list.children.length>=30) throw Error('เพิ่มพยานได้สูงสุด 30 คน');
+  const row=node('div',null,'actions');
+  for(const [key,label] of [['name','ชื่อ–สกุลพยาน'],['title','ตำแหน่งพยาน']]){
+    const input=node('input');input.name=key;input.required=true;input.maxLength=180;input.value=witness[key]||'';
+    const field=node('label',label);field.append(input);row.append(field);
+  }
+  const remove=node('button','นำออก','secondary');remove.type='button';remove.onclick=()=>row.remove();
+  row.append(remove);list.append(row);
+}
+$('addContractWitness').onclick=()=>run(()=>addContractWitness());
+function clearPrintSettings(){
+  printSettingsRequest++;printSettingsKey=null;$('printSettingsForm').hidden=true;
+}
+const settingsSearch=$('printSettingsSearch');
+settingsSearch.oninput=clearPrintSettings;
+$('staffNav').querySelector('[data-panel="contractPrintSettingsPanel"]').addEventListener('click',()=>{
+  clearPrintSettings();settingsSearch.elements.year.value=schoolYear;
+  options(settingsSearch.elements.kind,kinds,'เลือกประเภททุน');
+});
+bind('printSettingsSearch',async data=>{
+  clearPrintSettings();
+  const request=printSettingsRequest,year=Number(data.year);
+  const settings=await api('contract_print_settings',{kind:data.kind},year);
+  if(request!==printSettingsRequest||role!=='staff') return;
+  printSettingsKey={kind:data.kind,year};
+  const form=$('printSettingsForm');
+  for(const [key,defaultValue] of Object.entries({grantor_name:'',grantor_title:'',font:'',font_size:12,spacing:'1.4',alignment:'start'})){
+    form.elements[key].value=settings[key]??defaultValue;
+  }
+  $('contractWitnessRows').replaceChildren();
+  for(const witness of settings.witnesses||[]) addContractWitness(witness);
+  form.hidden=false;
+});
+bind('printSettingsForm',async data=>{
+  const key=printSettingsKey;
+  if(!key) return;
+  const witnesses=[...$('contractWitnessRows').children].map(row=>({
+    name:row.querySelector('[name="name"]').value,
+    title:row.querySelector('[name="title"]').value
+  }));
+  const {grantor_name,grantor_title,font,font_size,spacing,alignment}=data;
+  await api('save_contract_print_settings',{kind:key.kind,grantor_name,grantor_title,font,font_size,spacing,alignment,witnesses},key.year);
+  if(printSettingsKey===key) $('notice').textContent='บันทึกการตั้งค่าหน้าพิมพ์ปี '+key.year+' แล้ว';
+});
+
 async function openContractPrint(id,year){
   const row=await api('contract_print',id?{student_id:id}:{},year);
   const container=$('contractPrintBody');
   container.replaceChildren();
+  const settings=row.print_settings||{};
+  const font=settings.font?.replace(/["\\\n\r]/g,'');
+  container.style.fontFamily=font?'"'+font+'", "TH Sarabun New", sans-serif':'';
+  container.style.fontSize=settings.font_size?settings.font_size+'pt':'';
+  container.style.lineHeight=settings.spacing||'';
+  container.style.textAlign=settings.alignment||'';
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.confirmed_at));
   const date=value=>{
     const parts=String(value??'').split('-');
@@ -1158,7 +1232,7 @@ async function openContractPrint(id,year){
     const photo=node('img');photo.alt='รูปนักศึกษา';photo.className='contract-print-photo';photo.src='data:image/jpeg;base64,'+row.photo;
     container.prepend(photo);
   }
-  container.append(node('p','ผู้ให้ทุน มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา โดย .................................... ผู้มีอำนาจลงนามแทนมหาวิทยาลัย'),
+  container.append(node('p','ผู้ให้ทุน มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา โดย '+(settings.grantor_name||'....................................')+' '+(settings.grantor_title||'ผู้มีอำนาจลงนามแทนมหาวิทยาลัย')),
     node('h3','ผู้รับทุน'),node('p',row.full_name+' · รหัส '+row.student_code+' · '+row.faculty+' · '+row.major),
     node('p','เลขประจำตัวประชาชน '+row.student.id_number+' · เกิด '+date(row.student.birth_date)+' · อายุ ณ วันที่ยืนยัน '+ageYears(row.student.birth_date,today)+' ปี'),
     node('p','วันออกบัตร '+date(row.student.card_issue_date)+' · วันบัตรหมดอายุ '+date(row.student.card_expiry_date)),
@@ -1174,8 +1248,19 @@ async function openContractPrint(id,year){
       node('p','ประกาศและแบบสัญญาที่ใช้กับทุนประเภทนี้ ........................................................................'));
   }
   if(row.conditions) container.append(node('h3','เงื่อนไขเพิ่มเติมของประเภททุน'),node('p',row.conditions,'contract-preserve'));
-  for(const role of ['ผู้ให้ทุน','ผู้รับทุน','ผู้ค้ำประกัน (เมื่อใช้เงื่อนไขค้ำประกัน)','ผู้แทนโดยชอบธรรม (เมื่อกฎหมายกำหนด)','พยาน']){
-    container.append(node('p','ลงชื่อ ............................................................ '+role,'contract-signature'));
+  const signers=[
+    ['ผู้ให้ทุน',settings.grantor_name,settings.grantor_title],
+    ['ผู้รับทุน',row.full_name],
+    ['ผู้ค้ำประกัน (เมื่อใช้เงื่อนไขค้ำประกัน)',row.guardian_name],
+    ['ผู้แทนโดยชอบธรรม (เมื่อกฎหมายกำหนด)',row.guardian_name],
+    ...(settings.witnesses??[{}]).map((w,i)=>['พยาน'+(settings.witnesses?.length>1?' คนที่ '+(i+1):''),w.name,w.title])
+  ];
+  for(const [label,name,title] of signers){
+    const signature=node('div',null,'contract-signature');
+    signature.append(node('p','ลงชื่อ ............................................................ '+label));
+    if(name) signature.append(node('p','('+name+')'));
+    if(title) signature.append(node('p',title));
+    container.append(signature);
   }
   $('contractPrintDialog').showModal();
 }
@@ -1244,6 +1329,7 @@ async function sessionView(session) {
   $('workspace').hidden=true;$('staff').hidden=true;$('student').hidden=true;
   $('passwordSetup').hidden=true;accountEmail='';
   if(!session){
+    clearPrintSettings();$('printSettingsForm').reset();$('contractWitnessRows').replaceChildren();
     authHistory=null;$('authFilters').reset();renderAuthHistory();
     $('newPassword').reset();$('changeStudentPassword').reset();
   }

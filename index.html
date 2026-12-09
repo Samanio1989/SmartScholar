@@ -118,6 +118,7 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <button type="button" data-panel="contractExportPanel" aria-controls="contractExportPanel">ส่งออกข้อมูลทำสัญญาทุน</button>
 <button type="button" data-panel="reportPanel" aria-controls="reportPanel" aria-current="true">รายชื่อนักศึกษาและรายงาน</button>
 <button type="button" data-panel="rosterPanel" aria-controls="rosterPanel">กำหนดรายชื่อผู้รับทุน</button>
+<button type="button" data-panel="programTermsPanel" aria-controls="programTermsPanel">จัดการหลักสูตรและค่าบำรุง</button>
 <button type="button" data-panel="typesPanel" aria-controls="typesPanel">จัดการประเภททุน</button>
 <button type="button" data-panel="rulesPanel" aria-controls="rulesPanel">เกณฑ์กิจกรรมและข้อยกเว้นรายปี</button>
 <button type="button" data-panel="importPanel" aria-controls="importPanel">นำเข้ากิจกรรมเป็นกลุ่ม</button>
@@ -154,12 +155,21 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <p id="rosterCount" class="summary-line"></p>
 <div class="table responsive-table roster-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">นักศึกษา</th><th scope="col" role="columnheader">ประเภททุน</th><th scope="col" role="columnheader">จัดการรายชื่อ</th></tr></thead><tbody role="rowgroup" id="rosterRows"></tbody></table></div>
 </section>
+<section id="programTermsPanel" hidden><h2>จัดการหลักสูตรและค่าบำรุง</h2>
+<label>คณะและสาขาวิชา<select id="programTermsChoice"></select></label>
+<form id="programTermsForm" hidden>
+<label>ระยะเวลาหลักสูตร (ปี)<input name="duration_years" type="number" min="1" max="12" step="1" required></label>
+<label>ค่าบำรุงการศึกษาแบบเหมาจ่ายต่อภาคเรียน (บาท)<input name="semester_fee" type="number" min="0" max="9999999999.99" step=".01"></label>
+<button>บันทึกหลักสูตร</button></form>
+<p>หลักสูตรเริ่มต้นที่ 4 ปี เว้นค่าบำรุงว่างได้หากยังไม่ได้กำหนด</p>
+</section>
 <section id="typesPanel" hidden><h2>จัดการประเภททุน</h2>
 <label>เลือกประเภททุน<select id="editScholarshipType"></select></label>
 <form id="scholarshipType">
 <label>รหัสประเภททุน<input name="code" required pattern="[a-z][a-z0-9_]{1,39}" maxlength="40" placeholder="smart_idol"></label>
 <label>ชื่อประเภททุน<input name="name" required maxlength="180"></label>
 <label>GPAX ขั้นต่ำ<input name="min_gpax" type="number" min="0" max="4" step=".01"></label>
+<label style="width:100%">ขอบเขตทุน / ลักษณะทุนที่ได้รับ<textarea name="benefit_description" maxlength="2000" rows="2"></textarea></label>
 <label style="width:100%">เงื่อนไขเพิ่มเติมสำหรับสัญญาทุน<textarea name="conditions" maxlength="4000" rows="4"></textarea></label>
 <div class="table" style="width:100%"><table><thead><tr><th>ชั้นปี</th><th>ชั่วโมงในช่วงประเมิน</th><th>หรือชั่วโมงสะสม</th><th>ช่วงประเมิน</th></tr></thead><tbody id="typeThresholds"></tbody></table></div>
 <p style="width:100%">เว้น GPAX หรือชั่วโมงทั้งสองช่องของชั้นปีนั้นได้หากไม่ใช้เกณฑ์ด้านนั้น เกณฑ์หลักมีผลกับทุกปีที่ไม่ได้ตั้งข้อยกเว้นไว้ เงื่อนไขเพิ่มเติมจะแสดงในข้อมูลทำสัญญาและ Excel</p>
@@ -643,7 +653,7 @@ function applyScholarshipTypes(types){
 function showScholarshipType(){
   const form=$('scholarshipType'),type=typeRecords.find(row=>row.code===$('editScholarshipType').value);
   form.reset();
-  for(const key of ['code','name','min_gpax','conditions']) form.elements[key].value=type?.[key]??'';
+  for(const key of ['code','name','min_gpax','conditions','benefit_description']) form.elements[key].value=type?.[key]??'';
   form.elements.code.readOnly=Boolean(type);
   for(const level of typeLevels){
     form.elements['period'+level].value=type?.period_hours[level-1]??'';
@@ -657,7 +667,7 @@ bind('scholarshipType',async data=>{
   if(edit&&!confirm('แก้เกณฑ์หลักของทุนนี้? ผลประเมินของปีที่ใช้เกณฑ์หลักอาจเปลี่ยน')) return;
   const optional=value=>value===''?null:Number(value);
   await api('save_scholarship_type',{
-    code:data.code.trim(),name:data.name,conditions:data.conditions,edit,min_gpax:optional(data.min_gpax),
+    code:data.code.trim(),name:data.name,conditions:data.conditions,benefit_description:data.benefit_description,edit,min_gpax:optional(data.min_gpax),
     period_hours:typeLevels.map(level=>optional(data['period'+level])),
     cumulative_hours:typeLevels.map(level=>optional(data['cumulative'+level])),
     first_semester:typeLevels.map(level=>data['scope'+level]==='first')
@@ -849,6 +859,32 @@ function setupMenu(navId){
   for(const button of buttons) button.addEventListener('click',()=>showPanel(button.dataset.panel));
   return showPanel;
 }
+let programTerms=[];
+function renderProgramTerms(){
+  const choice=$('programTermsChoice').value;
+  const row=choice===''?null:programTerms[Number(choice)];
+  const form=$('programTermsForm');
+  form.hidden=!row;
+  if(row){
+    form.elements.duration_years.value=row.duration_years;
+    form.elements.semester_fee.value=row.semester_fee??'';
+  }
+}
+$('programTermsChoice').onchange=renderProgramTerms;
+$('staffNav').querySelector('[data-panel="programTermsPanel"]').addEventListener('click',()=>run(async()=>{
+  $('programTermsChoice').replaceChildren();renderProgramTerms();
+  programTerms=await api('program_terms');
+  options($('programTermsChoice'),Object.fromEntries(programTerms.map((row,i)=>[i,[row.faculty,row.major].filter(Boolean).join(' · ')])),'เลือกหลักสูตร');
+}));
+bind('programTermsForm',async data=>{
+  const choice=$('programTermsChoice').value;
+  const row=choice===''?null:programTerms[Number(choice)];
+  if(!row) return;
+  await api('save_program_terms',{...data,faculty:row.faculty,major:row.major});
+  row.duration_years=Number(data.duration_years);
+  row.semester_fee=data.semester_fee===''?null:Number(data.semester_fee);
+  $('notice').textContent='บันทึกหลักสูตร '+row.major+' แล้ว';
+});
 const showStaffPanel=setupMenu('staffNav'),showStudentPanel=setupMenu('studentNav');
 $('studentNav').querySelector('[data-panel="historyPanel"]').addEventListener('click',()=>{
   run(async()=>{const history=await api('student_history');if(role==='student'&&!$('student').hidden) renderHistory(history);});
@@ -1014,12 +1050,12 @@ function makeContractWorkbook(rows){
   const addresses=['บ้านเลขที่','หมู่','ตำบล/แขวง','อำเภอ/เขต','จังหวัด'];
   const headers=['ปีการศึกษา','รหัสนักศึกษา','ชื่อ–สกุลนักศึกษา','คณะ','สาขาวิชา','ประเภททุน','เลขบัตรประชาชนนักศึกษา',
     'วันเดือนปีเกิดนักศึกษา (ค.ศ.)','อายุนักศึกษา (ปี)','วันออกบัตร (ค.ศ.)','วันบัตรหมดอายุ (ค.ศ.)','เบอร์โทรศัพท์นักศึกษา',...addresses.map(x=>x+'นักศึกษา'),'ชื่อ–สกุลผู้ปกครอง','ความเกี่ยวข้อง',
-    'เลขบัตรประชาชนผู้ปกครอง','วันเดือนปีเกิดผู้ปกครอง (ค.ศ.)','อายุผู้ปกครอง (ปี)','เบอร์โทรศัพท์ผู้ปกครอง',...addresses.map(x=>x+'ผู้ปกครอง'),'เงื่อนไขเพิ่มเติมของประเภททุน'];
+    'เลขบัตรประชาชนผู้ปกครอง','วันเดือนปีเกิดผู้ปกครอง (ค.ศ.)','อายุผู้ปกครอง (ปี)','เบอร์โทรศัพท์ผู้ปกครอง',...addresses.map(x=>x+'ผู้ปกครอง'),'เงื่อนไขเพิ่มเติมของประเภททุน','ระยะเวลาหลักสูตร (ปี)','ค่าบำรุงการศึกษาแบบเหมาจ่ายต่อภาคเรียน (บาท)','ขอบเขตทุน / ลักษณะทุนที่ได้รับ'];
   const sheetRows=[headers,...rows.map(row=>[
     row.year,row.student_code,row.full_name,row.faculty,row.major,kinds[row.kind],row.student.id_number,row.student.birth_date,row.age,
     row.student.card_issue_date,row.student.card_expiry_date,row.student.phone,
     ...addressKeys.map(key=>row.student[key]),row.guardian_name,row.kinship||kin[row.relationship],row.guardian.id_number,
-    row.guardian.birth_date,row.guardian_age,row.guardian.phone,...addressKeys.map(key=>row.guardian[key]),row.conditions
+    row.guardian.birth_date,row.guardian_age,row.guardian.phone,...addressKeys.map(key=>row.guardian[key]),row.conditions,row.duration_years,row.semester_fee,row.benefit_description
   ])];
   const sheet=sheetRows.map((row,index)=>'<row r="'+(index+1)+'">'+row.map(value=>
     typeof value==='number'?'<c><v>'+value+'</v></c>':'<c t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>'

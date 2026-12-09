@@ -170,6 +170,8 @@ input[type=number]{width:125px}button{background:#17614f;color:white;border-colo
 <label>ชื่อประเภททุน<input name="name" required maxlength="180"></label>
 <label>GPAX ขั้นต่ำ<input name="min_gpax" type="number" min="0" max="4" step=".01"></label>
 <label style="width:100%">ขอบเขตทุน / ลักษณะทุนที่ได้รับ<textarea name="benefit_description" maxlength="2000" rows="2"></textarea></label>
+<label>จำนวนร้อยละที่ได้รับ<input type="number" name="benefit_percent" min="0" max="100" step=".01"></label>
+<label>เข้าร่วมกิจกรรมตลอดหลักสูตรไม่น้อยกว่า (ชั่วโมง)<input type="number" name="curriculum_activity_hours" min="0" max="999999.99" step=".01"></label>
 <label style="width:100%">เงื่อนไขเพิ่มเติมสำหรับสัญญาทุน<textarea name="conditions" maxlength="4000" rows="4"></textarea></label>
 <div class="table" style="width:100%"><table><thead><tr><th>ชั้นปี</th><th>ชั่วโมงในช่วงประเมิน</th><th>หรือชั่วโมงสะสม</th><th>ช่วงประเมิน</th></tr></thead><tbody id="typeThresholds"></tbody></table></div>
 <p style="width:100%">เว้น GPAX หรือชั่วโมงทั้งสองช่องของชั้นปีนั้นได้หากไม่ใช้เกณฑ์ด้านนั้น เกณฑ์หลักมีผลกับทุกปีที่ไม่ได้ตั้งข้อยกเว้นไว้ เงื่อนไขเพิ่มเติมจะแสดงในข้อมูลทำสัญญาและ Excel</p>
@@ -653,7 +655,7 @@ function applyScholarshipTypes(types){
 function showScholarshipType(){
   const form=$('scholarshipType'),type=typeRecords.find(row=>row.code===$('editScholarshipType').value);
   form.reset();
-  for(const key of ['code','name','min_gpax','conditions','benefit_description']) form.elements[key].value=type?.[key]??'';
+  for(const key of ['code','name','min_gpax','conditions','benefit_description','benefit_percent','curriculum_activity_hours']) form.elements[key].value=type?.[key]??'';
   form.elements.code.readOnly=Boolean(type);
   for(const level of typeLevels){
     form.elements['period'+level].value=type?.period_hours[level-1]??'';
@@ -667,7 +669,7 @@ bind('scholarshipType',async data=>{
   if(edit&&!confirm('แก้เกณฑ์หลักของทุนนี้? ผลประเมินของปีที่ใช้เกณฑ์หลักอาจเปลี่ยน')) return;
   const optional=value=>value===''?null:Number(value);
   await api('save_scholarship_type',{
-    code:data.code.trim(),name:data.name,conditions:data.conditions,benefit_description:data.benefit_description,edit,min_gpax:optional(data.min_gpax),
+    code:data.code.trim(),name:data.name,conditions:data.conditions,benefit_description:data.benefit_description,benefit_percent:data.benefit_percent,curriculum_activity_hours:data.curriculum_activity_hours,edit,min_gpax:optional(data.min_gpax),
     period_hours:typeLevels.map(level=>optional(data['period'+level])),
     cumulative_hours:typeLevels.map(level=>optional(data['cumulative'+level])),
     first_semester:typeLevels.map(level=>data['scope'+level]==='first')
@@ -1050,12 +1052,12 @@ function makeContractWorkbook(rows){
   const addresses=['บ้านเลขที่','หมู่','ตำบล/แขวง','อำเภอ/เขต','จังหวัด'];
   const headers=['ปีการศึกษา','รหัสนักศึกษา','ชื่อ–สกุลนักศึกษา','คณะ','สาขาวิชา','ประเภททุน','เลขบัตรประชาชนนักศึกษา',
     'วันเดือนปีเกิดนักศึกษา (ค.ศ.)','อายุนักศึกษา (ปี)','วันออกบัตร (ค.ศ.)','วันบัตรหมดอายุ (ค.ศ.)','เบอร์โทรศัพท์นักศึกษา',...addresses.map(x=>x+'นักศึกษา'),'ชื่อ–สกุลผู้ปกครอง','ความเกี่ยวข้อง',
-    'เลขบัตรประชาชนผู้ปกครอง','วันเดือนปีเกิดผู้ปกครอง (ค.ศ.)','อายุผู้ปกครอง (ปี)','เบอร์โทรศัพท์ผู้ปกครอง',...addresses.map(x=>x+'ผู้ปกครอง'),'เงื่อนไขเพิ่มเติมของประเภททุน','ระยะเวลาหลักสูตร (ปี)','ค่าบำรุงการศึกษาแบบเหมาจ่ายต่อภาคเรียน (บาท)','ขอบเขตทุน / ลักษณะทุนที่ได้รับ'];
+    'เลขบัตรประชาชนผู้ปกครอง','วันเดือนปีเกิดผู้ปกครอง (ค.ศ.)','อายุผู้ปกครอง (ปี)','เบอร์โทรศัพท์ผู้ปกครอง',...addresses.map(x=>x+'ผู้ปกครอง'),'เงื่อนไขเพิ่มเติมของประเภททุน','ระยะเวลาหลักสูตร (ปี)','ค่าบำรุงการศึกษาแบบเหมาจ่ายต่อภาคเรียน (บาท)','ขอบเขตทุน / ลักษณะทุนที่ได้รับ','จำนวนร้อยละที่ได้รับ','ชั่วโมงกิจกรรมขั้นต่ำตลอดหลักสูตร','วงเงินทุนสูงสุด (บาท)'];
   const sheetRows=[headers,...rows.map(row=>[
     row.year,row.student_code,row.full_name,row.faculty,row.major,kinds[row.kind],row.student.id_number,row.student.birth_date,row.age,
     row.student.card_issue_date,row.student.card_expiry_date,row.student.phone,
     ...addressKeys.map(key=>row.student[key]),row.guardian_name,row.kinship||kin[row.relationship],row.guardian.id_number,
-    row.guardian.birth_date,row.guardian_age,row.guardian.phone,...addressKeys.map(key=>row.guardian[key]),row.conditions,row.duration_years,row.semester_fee,row.benefit_description
+    row.guardian.birth_date,row.guardian_age,row.guardian.phone,...addressKeys.map(key=>row.guardian[key]),row.conditions,row.duration_years,row.semester_fee,row.benefit_description,row.benefit_percent,row.curriculum_activity_hours,row.max_scholarship_amount
   ])];
   const sheet=sheetRows.map((row,index)=>'<row r="'+(index+1)+'">'+row.map(value=>
     typeof value==='number'?'<c><v>'+value+'</v></c>':'<c t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>'
